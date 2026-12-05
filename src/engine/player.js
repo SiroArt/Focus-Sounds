@@ -1,0 +1,79 @@
+// Glue between Strudel's scheduler, the master volume and offline rendering.
+import * as strudel from '@strudel/web';
+
+let repl = null;
+let master = null; // music volume (noise has its own path)
+let analyser = null;
+
+// Timer that lives in a worker, so a hidden tab does not get its scheduler throttled.
+function workerTimers() {
+  const src = `const t={};onmessage=({data:[op,id,ms]})=>{if(op==='set')t[id]=setInterval(()=>postMessage(id),ms);else{clearInterval(t[id]);delete t[id]}}`;
+  const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  const cbs = new Map();
+  let n = 0;
+  w.onmessage = ({ data }) => cbs.get(data)?.();
+  return {
+    setInterval: (fn, ms) => (cbs.set(++n, fn), w.postMessage(['set', n, ms]), n),
+    clearInterval: (id) => (cbs.delete(id), w.postMessage(['clear', id])),
+  };
+}
+
+/** Must be called from a click/keypress (browser autoplay rule). */
+export async function initPlayer() {
+  if (repl) {
+    await strudel.getAudioContext().resume();
+    return;
+  }
+  const timers = workerTimers();
+  repl = await strudel.initStrudel({ setInterval: timers.setInterval, clearInterval: timers.clearInterval });
+  await strudel.getAudioContext().resume();
+  await strudel.initAudio();
+  const ctx = strudel.getAudioContext();
+  // reroute Strudel's output: destinationGain -> our volume -> limiter -> speakers
+  const out = strudel.getSuperdoughAudioController().output.destinationGain;
+  out.disconnect();
+  master = ctx.createGain();
+  const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
+  analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0.85 });
+  out.connect(master).connect(limiter).connect(ctx.destination);
+  limiter.connect(analyser);
+}
+
+export const audioContext = () => strudel.getAudioContext();
+export const getAnalyser = () => analyser;
+export const setMusicVolume = (v) => master?.gain.setTargetAtTime(v * v * 1.6, audioContext().currentTime, 0.05);
+export const play = async (pattern) => repl.scheduler.setPattern(pattern, true);
+export const stop = () => repl?.scheduler.stop();
+export const isPlaying = () => !!repl?.scheduler.started;
+export const currentCycle = () => (isPlaying() ? Math.max(0, repl.scheduler.now()) : 0);
+
+/** Render `cycles` bars of a pattern to an AudioBuffer without the speakers (used by tests/export). */
+export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {
+  const previous = strudel.getAudioContext();
+  if (previous.state !== 'closed') await previous.close();
+  const seconds = cycles / cps + 2; // room for tails
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  strudel.setAudioContext(ctx);
+  strudel.setSuperdoughAudioController(null); // rebuilt lazily on the new context
+  await strudel.registerSynthSounds();
+  await strudel.initAudio();
+  const haps = pattern
+    .queryArc(0, cycles, { _cps: cps })
+    .filter((h) => h.hasOnset())
+    .sort((a, b) => a.whole.begin.valueOf() - b.whole.begin.valueOf());
+  const errors = [];
+  for (const hap of haps) {
+    try {
+      hap.ensureObjectValue();
+      const t = hap.whole.begin.valueOf() / cps;
+      await strudel.superdough(hap.value, t, hap.duration.valueOf() / cps, cps, hap.whole.begin.valueOf());
+    } catch (err) {
+      errors.push(String(err?.message ?? err));
+    }
+  }
+  const buffer = await ctx.startRendering();
+  strudel.setAudioContext(null);
+  strudel.setSuperdoughAudioController(null);
+  strudel.resetGlobalEffects();
+  return { buffer, events: haps.length, errors };
+}

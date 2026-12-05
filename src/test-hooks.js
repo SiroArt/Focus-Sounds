@@ -1,0 +1,85 @@
+// Exposed for the headless test harness only (and handy in devtools).
+import { GENRES } from './genres/index.js';
+import { createPiece, compilePiece, pieceSource, LAYERS } from './engine/piece.js';
+import { Conductor } from './engine/conductor.js';
+import { renderOffline } from './engine/player.js';
+
+function stats(buffer, seconds) {
+  const n = Math.min(buffer.length, Math.ceil(seconds * buffer.sampleRate));
+  let peak = 0;
+  let sum = 0;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const d = buffer.getChannelData(ch);
+    for (let i = 0; i < n; i++) {
+      const a = Math.abs(d[i]);
+      if (a > peak) peak = a;
+      sum += d[i] * d[i];
+    }
+  }
+  return { peak, rms: Math.sqrt(sum / (n * buffer.numberOfChannels)) };
+}
+
+function toWavBase64(buffer) {
+  const { numberOfChannels: ch, length, sampleRate } = buffer;
+  const out = new DataView(new ArrayBuffer(44 + length * ch * 2));
+  const str = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); out.setUint32(4, 36 + length * ch * 2, true); str(8, 'WAVEfmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, sampleRate, true); out.setUint32(28, sampleRate * ch * 2, true);
+  out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, length * ch * 2, true);
+  const data = Array.from({ length: ch }, (_, c) => buffer.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < length; i++)
+    for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.max(-1, Math.min(1, data[c][i])) * 32767, true);
+  const bytes = new Uint8Array(out.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+window.__test = {
+  genres: () => GENRES.map((g) => ({ id: g.id, name: g.name, modes: g.modes })),
+  /** compile + query only: catches syntax errors and bad values for many seeds cheaply */
+  check(genreId, seed, opts) {
+    const g = GENRES.find((x) => x.id === genreId);
+    const piece = createPiece(g, seed, opts);
+    const problems = [];
+    for (const layer of LAYERS) {
+      if (!piece.layers[layer]) continue;
+      const only = new Set(LAYERS.filter((l) => l !== layer));
+      try {
+        const haps = compilePiece(piece, only).queryArc(0, piece.bars, { _cps: piece.cps }).filter((h) => h.hasOnset());
+        if (!haps.length) problems.push(`${layer}: no events`);
+        for (const h of haps) {
+          const v = h.value;
+          if (typeof v !== 'object' || (v.note === undefined && v.s === undefined)) problems.push(`${layer}: bad value ${JSON.stringify(v)}`);
+          if (Object.values(v).some((x) => x === undefined || Number.isNaN(x) || /NaN|undefined/.test(String(x))))
+            problems.push(`${layer}: NaN/undefined ${JSON.stringify(v)}`);
+          if (v.note !== undefined && typeof v.note !== 'number' && !/^[a-g][b#]?-?\d$/.test(v.note)) problems.push(`${layer}: bad note ${v.note}`);
+          if (v.s !== undefined && !/^(sine|triangle|square|sawtooth|supersaw|pulse|sbd|white|pink|brown)$/.test(v.s)) problems.push(`${layer}: bad sound ${v.s}`);
+        }
+      } catch (e) {
+        problems.push(`${layer}: ${e.message}`);
+      }
+    }
+    return { problems: [...new Set(problems)].slice(0, 5), source: pieceSource(piece), label: piece.label };
+  },
+  async render(genreId, seed, { bars = 8, wav = false, opts } = {}) {
+    const piece = createPiece(GENRES.find((x) => x.id === genreId), seed, opts);
+    const n = Math.min(bars, piece.bars);
+    const { buffer, events, errors } = await renderOffline(compilePiece(piece), piece.cps, n);
+    return { ...stats(buffer, n / piece.cps), events, errors: errors.slice(0, 3), label: piece.label, wav: wav ? toWavBase64(buffer) : null };
+  },
+  conductor(seed, cycles, medley = true) {
+    const c = new Conductor(GENRES);
+    c.settings.medley = medley;
+    c.reset(seed);
+    const pat = c.pattern();
+    let empty = 0;
+    for (let i = 0; i < cycles; i++) if (!pat.queryArc(i, i + 1).some((h) => h.hasOnset())) empty++;
+    c.replaceFrom(cycles / 2 + 0.3, { genreId: GENRES[GENRES.length - 1].id });
+    for (let i = cycles / 2; i < cycles; i++) if (!pat.queryArc(i, i + 1).some((h) => h.hasOnset())) empty++;
+    const gaps = c.sections.slice(1).filter((s, i) => s.start !== c.sections[i].start + c.sections[i].length).length;
+    return { empty, gaps, sections: c.sections.map((s) => `${s.start}+${s.length} ${s.piece.label}`) };
+  },
+};
