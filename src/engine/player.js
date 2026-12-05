@@ -25,14 +25,16 @@ export async function initPlayer() {
     return;
   }
   const timers = workerTimers();
-  repl = await strudel.initStrudel({ setInterval: timers.setInterval, clearInterval: timers.clearInterval });
+  // Hand Strudel a fresh context: left to itself, webaudioRepl() re-sets the context it just
+  // created, and setAudioContext() closes the "previous" one, which is the same object.
+  repl = await strudel.initStrudel({ audioContext: new AudioContext(), setInterval: timers.setInterval, clearInterval: timers.clearInterval });
   await strudel.getAudioContext().resume();
   await strudel.initAudio();
   const ctx = strudel.getAudioContext();
   // reroute Strudel's output: destinationGain -> our volume -> limiter -> speakers
   const out = strudel.getSuperdoughAudioController().output.destinationGain;
   out.disconnect();
-  master = ctx.createGain();
+  master = new GainNode(ctx, { gain: 0 }); // fade up from silence, never down from full
   const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
   analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0.85 });
   out.connect(master).connect(limiter).connect(ctx.destination);
@@ -41,11 +43,30 @@ export async function initPlayer() {
 
 export const audioContext = () => strudel.getAudioContext();
 export const getAnalyser = () => analyser;
-export const setMusicVolume = (v) => master?.gain.setTargetAtTime(v * v * 1.6, audioContext().currentTime, 0.05);
-export const play = async (pattern) => repl.scheduler.setPattern(pattern, true);
-export const stop = () => repl?.scheduler.stop();
+let volume = 0.65;
+let muted = false;
+const applyVolume = () => master?.gain.setTargetAtTime(muted ? 0 : volume * volume * 1.6, audioContext().currentTime, 0.05);
+export const setMusicVolume = (v) => {
+  volume = v;
+  applyVolume();
+};
+export const play = async (pattern) => {
+  muted = false;
+  applyVolume();
+  await repl.scheduler.setPattern(pattern, true);
+};
+// muting too, so reverb and delay tails don't ring on after pause
+export const stop = () => {
+  if (!repl) return;
+  muted = true;
+  applyVolume();
+  repl.scheduler.stop();
+};
 export const isPlaying = () => !!repl?.scheduler.started;
 export const currentCycle = () => (isPlaying() ? Math.max(0, repl.scheduler.now()) : 0);
+
+/** The scheduler has already sent events up to this cycle (it looks ahead of currentCycle). */
+export const scheduledUntil = () => (isPlaying() ? repl.scheduler.lastEnd : 0);
 
 /** Render `cycles` bars of a pattern to an AudioBuffer without the speakers (used by tests/export). */
 export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {

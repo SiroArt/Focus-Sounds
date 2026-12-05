@@ -1,0 +1,181 @@
+// Drives the built UI in headless Chromium: real clicks, real audio graph, hidden tab, no other origins.
+import http from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import puppeteer from 'puppeteer-core';
+
+const root = new URL('..', import.meta.url).pathname;
+const dist = join(root, process.env.DIST ?? 'dist');
+const out = join(root, 'test/out');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer(async (req, res) => {
+  const path = req.url.split('?')[0];
+  try {
+    const body = await readFile(join(dist, path === '/' ? 'index.html' : path));
+    res.writeHead(200, { 'content-type': types[extname(path) || '.html'] }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/chromium', args: ['--mute-audio'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1200, height: 1000 });
+const problems = [];
+const check = (ok, what) => (console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`), ok || problems.push(what));
+page.on('console', (m) => ['error', 'warn'].includes(m.type()) && problems.push(`console.${m.type()}: ${m.text().slice(0, 200)}`));
+page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+page.on('request', (r) => {
+  if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(url)) problems.push(`foreign request ${r.url()}`);
+});
+await page.goto(url);
+await page.waitForFunction('window.__app');
+await mkdir(out, { recursive: true });
+await page.screenshot({ path: join(out, 'ui-start.png'), fullPage: true });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const click = async (text) => {
+  const found = await page.evaluate((t) => {
+    const b = [...document.querySelectorAll('button, summary')].find((x) => x.textContent.includes(t));
+    b?.scrollIntoView({ block: 'center' });
+    b?.setAttribute('data-test', 'target');
+    return !!b;
+  }, text);
+  if (!found) throw new Error(`no button "${text}"`);
+  await page.click('[data-test=target]');
+  await page.evaluate(() => document.querySelector('[data-test=target]')?.removeAttribute('data-test'));
+};
+// loudness at the speakers, tapped from the music analyser
+const level = () =>
+  page.evaluate(() => {
+    const a = window.__app.player.getAnalyser();
+    if (!a) return 0;
+    const d = new Float32Array(a.fftSize);
+    a.getFloatTimeDomainData(d);
+    return Math.max(...d.map(Math.abs));
+  });
+const peakOver = async (ms) => {
+  let p = 0;
+  for (let t = 0; t < ms; t += 100) {
+    p = Math.max(p, await level());
+    await sleep(100);
+  }
+  return p;
+};
+const cycle = () => page.evaluate(() => window.__app.player.currentCycle());
+
+await click('Block out calls');
+await sleep(2500);
+check(await page.evaluate(() => window.__app.isPlaying()), 'scene starts playback');
+check((await peakOver(3000)) > 0.02, 'music is audible');
+check(await page.evaluate(() => window.__app.ambience.active.size === 2), 'two ambience loops running');
+
+// background tab: bring another page to the front
+const other = await browser.newPage();
+await other.bringToFront();
+const c0 = await cycle();
+await sleep(6000);
+const c1 = await cycle();
+check(c1 - c0 > 1.5, `keeps scheduling when hidden (${c0.toFixed(2)} -> ${c1.toFixed(2)} cycles)`);
+check((await peakOver(2000)) > 0.02, 'still audible when hidden');
+await other.close();
+await page.bringToFront();
+
+await click('New variation');
+await sleep(4500);
+check((await peakOver(2000)) > 0.02, 'audible after new variation');
+await click('Medley: off');
+await click('Random beat').catch(async () => (await click('Beat pad'), await click('Random beat')));
+await sleep(4000);
+check((await peakOver(2000)) > 0.02, 'audible with beat pad and medley');
+await click('Strudel code');
+await click('Load current piece');
+await click('Run my code');
+await sleep(3000);
+const msg = await page.$eval('textarea + p', (e) => e.textContent);
+check(msg === 'Playing your code.', `code editor: ${msg}`);
+check((await peakOver(3000)) > 0.02, 'own code audible');
+await click('Back to autopilot');
+await click('Save');
+check(await page.evaluate(() => window.__app.state.favorites.length === 1), 'favourite saved');
+await click('Start timer');
+await sleep(1500);
+await page.screenshot({ path: join(out, 'ui-playing.png'), fullPage: true });
+await click('Pause');
+await sleep(1500);
+check((await peakOver(1000)) < 0.01, 'pause silences the music');
+await click('Play');
+await sleep(3000);
+check((await peakOver(3000)) > 0.02, 'resumes after pause');
+
+// every genre in the live scheduler
+const ids = await page.evaluate(() => window.__test.genres().map((g) => g.id));
+for (const id of ids) {
+  await page.evaluate((i) => window.__app.conductor.byId[i] && [...document.querySelectorAll('.card')].find((b) => b.textContent === window.__app.conductor.byId[i].name).click(), id);
+  await sleep(4500);
+  check((await peakOver(2500)) > 0.015, `live: ${id}`);
+}
+
+// keyboard only
+await page.evaluate(() => document.activeElement.blur());
+const snap = () => page.evaluate(() => ({ playing: window.__app.isPlaying(), medley: window.__app.state.medley, genre: window.__app.state.genreId, vol: window.__app.state.musicVolume, energy: window.__app.state.energy, help: document.querySelector('dialog').open }));
+const press = async (k) => (await page.keyboard.press(k), await sleep(400), snap());
+let before = await snap();
+check((await press('Space')).playing !== before.playing, 'key: space toggles playback');
+await press('Space');
+before = await snap();
+check((await press('KeyM')).medley !== before.medley, 'key: M toggles medley');
+await press('KeyM');
+check((await press('KeyK')).genre !== before.genre, 'key: K changes style');
+check((await press('ArrowDown')).vol < before.vol, 'key: arrow lowers volume');
+check((await press('KeyS')).energy > before.energy, 'key: S raises energy');
+check((await press('KeyH')).help, 'key: H opens help');
+check(!(await press('Escape')).help, 'key: Esc closes help');
+await press('Digit2');
+check((await snap()).genre === 'ambient', 'key: 2 picks the second scene');
+
+// regressions: state transitions
+const domClick = (text) => page.evaluate((t) => [...document.querySelectorAll('button')].find((b) => b.textContent === t).click(), text);
+if (!(await snap()).playing) await domClick('Play');
+await page.$eval('textarea', (t) => (t.value = 'silence'));
+await domClick('Run my code');
+await sleep(2000);
+await domClick('Back to autopilot');
+await sleep(6000);
+check((await peakOver(3000)) > 0.015, 'autopilot replaces own code');
+await domClick('Pause');
+await page.$eval('input[aria-label="All ambience"]', (i) => ((i.value = 0), i.dispatchEvent(new Event('input'))));
+await domClick('Play');
+await sleep(800);
+check(await page.evaluate(() => window.__app.ambience.master.gain.value < 0.01), 'ambience volume changed while paused is kept');
+await sleep(4000);
+const picked = await page.evaluate(() => {
+  const { conductor, state } = window.__app;
+  const name = conductor.byId[state.genreId === 'lofi' ? 'ambient' : 'lofi'].name;
+  [...document.querySelectorAll('.card')].find((c) => c.textContent === name).click();
+  const buttons = () => [...document.querySelectorAll('button')];
+  buttons().find((b) => b.textContent === 'Pause').click();
+  return name;
+});
+await domClick('Play');
+await sleep(800);
+check((await page.$eval('h2', (e) => e.textContent)) === picked, 'choice survives a quick pause');
+const bpm = Number((await page.$eval('p.sub', (e) => e.textContent)).match(/(\d+) bpm/)[1]);
+await page.$eval('input[aria-label="Tempo"]', (i) => ((i.value = 1.25), i.dispatchEvent(new Event('input'))));
+await domClick('Load current piece');
+const cps = Number((await page.$eval('textarea', (t) => t.value)).match(/setcps\(([\d.]+)\)/)[1]);
+check(Math.abs(cps * 240 - bpm * 1.25) < 2 || Math.abs(cps * 180 - bpm * 1.25) < 2, `loaded code keeps the tempo setting (${cps} cps, ${bpm} bpm)`);
+
+await page.setViewport({ width: 390, height: 800 });
+await sleep(300);
+check(await page.evaluate(() => document.documentElement.scrollWidth <= 391), 'no sideways scroll on a phone');
+await page.screenshot({ path: join(out, 'ui-phone.png') });
+await page.reload();
+await page.waitForFunction('window.__app');
+check(await page.evaluate(() => window.__app.state.favorites.length === 1), 'settings survive reload');
+
+console.log(problems.length ? `FAIL\n${[...new Set(problems)].slice(0, 25).join('\n')}` : 'PASS');
+await browser.close();
+server.close();
+process.exit(problems.length ? 1 : 0);

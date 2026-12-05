@@ -1,0 +1,78 @@
+/* Deliberately plain: this should look like any other work tool on the screen. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f2f2f2, #1c1c1c);
+  --panel: light-dark(#ffffff, #242424);
+  --line: light-dark(#d4d4d4, #3a3a3a);
+  --text: light-dark(#222222, #d6d6d6);
+  --muted: light-dark(#6b6b6b, #8f8f8f);
+  --on: light-dark(#dcdcdc, #404040);
+  --strong: light-dark(#555555, #b0b0b0);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+#app { max-width: 1100px; margin: 0 auto; padding: 16px; }
+header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+header p { margin: 2px 0 12px; color: var(--muted); }
+h3 { margin: 0 0 8px; font-size: 0.95rem; font-weight: 600; }
+h4 { margin: 10px 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--strong); }
+button.active { background: var(--on); border-color: var(--strong); }
+button[data-key]::after { content: attr(data-key); margin-left: 8px; color: var(--muted); font-size: 0.75em; }
+:focus-visible { outline: 2px solid var(--strong); outline-offset: 1px; }
+.scenes, .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.scenes { margin-bottom: 12px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; margin-bottom: 12px; min-width: 0; }
+.now .row { margin-top: 10px; }
+.nowtop { display: flex; gap: 14px; align-items: center; }
+.nowtop h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.sub { margin: 0; color: var(--muted); min-height: 1.4em; }
+.play { min-width: 112px; padding: 10px; }
+.bars { display: flex; gap: 2px; height: 3px; margin-top: 10px; }
+.bars i { flex: 1; background: var(--line); }
+.bars i.on { background: var(--strong); }
+.sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2px 20px; margin-top: 10px; }
+.slider { display: grid; grid-template-columns: 7.5em 1fr 3.2em; gap: 8px; align-items: center; padding: 1px 0; }
+.slider output { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+input[type='range'] { width: 100%; min-width: 0; accent-color: var(--strong); }
+input[type='checkbox'] { accent-color: var(--strong); }
+input[type='number'] { width: 4.2em; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 3px 5px; }
+main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 4px; }
+.cardwrap { position: relative; display: grid; }
+.card { text-align: left; padding-right: 26px; }
+.cardwrap input { position: absolute; top: 7px; right: 6px; }
+.muted, .status, footer { color: var(--muted); font-size: 0.85rem; }
+.status { margin: 6px 0 0; min-height: 1.2em; }
+summary { cursor: pointer; font-weight: 600; }
+details[open] summary { margin-bottom: 10px; }
+.pad { overflow-x: auto; margin-top: 10px; }
+.padrow { display: grid; grid-template-columns: 5em repeat(16, minmax(15px, 1fr)); gap: 2px; margin-bottom: 2px; align-items: center; font-size: 0.8rem; min-width: 340px; }
+.cell { padding: 0; height: 22px; border-radius: 2px; }
+.padrow .cell:nth-of-type(4n + 1) { border-color: var(--strong); }
+.cell[data-v='x'] { background: var(--strong); }
+.cell[data-v='o'] { background: var(--on); }
+textarea { width: 100%; margin-top: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 8px; font: 12px/1.45 ui-monospace, monospace; }
+.clock { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.favs { list-style: none; margin: 0; padding: 0; }
+.favs li { display: flex; justify-content: space-between; gap: 8px; }
+.link { background: none; border: 0; padding: 3px 0; text-align: left; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 18px 22px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+dialog td { padding: 2px 14px 2px 0; }
+kbd { font: 0.85em ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
+
+/* Desktop first: player and tools | styles | noise mixer. */
+@media (min-width: 1200px) {
+  #app { max-width: 1600px; display: grid; column-gap: 12px; align-items: start;
+    grid-template-columns: minmax(420px, 5fr) minmax(380px, 4fr) minmax(320px, 3fr); grid-template-rows: auto auto auto 1fr; }
+  #app > header, #app > .scenes, #app > footer { grid-column: 1 / -1; }
+  main { display: contents; }
+  .now { grid-column: 1; grid-row: 3; }
+  .tools { grid-column: 1; grid-row: 4; min-width: 0; }
+  .left { grid-column: 2; grid-row: 3 / span 2; min-width: 0; }
+  .right { grid-column: 3; grid-row: 3 / span 2; min-width: 0; }
+  .now .sliders { grid-template-columns: 1fr; }
+}

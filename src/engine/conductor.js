@@ -4,6 +4,14 @@ import * as strudel from '@strudel/web';
 import { createPiece, compilePiece } from './piece.js';
 import { relatedKeys } from './theory.js';
 import { makeRng, randomSeed } from './rng.js';
+import { drums } from './compose.js';
+
+// a soft one-bar fill that grows towards the downbeat
+const FILL = `stack(${[
+  drums.kick('x.......x.......', { level: 0.6 }),
+  drums.snare('....o...o.o.oxox', { level: 0.28 }),
+  drums.tom('..........x..x..', { level: 0.3 }),
+].join(', ')})`;
 
 export class Conductor {
   constructor(genres) {
@@ -16,8 +24,9 @@ export class Conductor {
       medleyGenres: genres.map((g) => g.id),
       repeats: 2, // how many times an 8-bar section plays before the next one
       energy: 0.5,
-      bpm: null, // null = genre decides
+      tempo: 1, // multiplier on every piece's own tempo
     };
+    this.drumOverride = null; // Strudel code from the beat pad, replaces the drum layer
     this.reset(randomSeed());
   }
 
@@ -33,7 +42,7 @@ export class Conductor {
     const prev = this.sections[this.sections.length - 1];
     const s = this.settings;
     let genreId = s.genreId;
-    const opts = { energy: s.energy, bpm: s.bpm ?? undefined };
+    const opts = { energy: s.energy };
 
     if (prev) {
       const p = prev.piece;
@@ -49,7 +58,7 @@ export class Conductor {
       opts.keyPc = this.rng.pick(relatedKeys(p.keyPc, p.mode));
       if (sameGenre) {
         opts.mode = p.mode;
-        opts.bpm = s.bpm ?? p.bpm;
+        opts.bpm = p.bpm;
       }
       // gentle energy wave over time
       opts.energy = Math.min(1, Math.max(0, s.energy + this.rng.range(-0.15, 0.15)));
@@ -62,7 +71,10 @@ export class Conductor {
     // without medley a section loops longer before it develops
     const length = piece.bars * (s.medley ? s.repeats : s.repeats * 2);
     const streak = prev && prev.piece.genreId === genre.id ? prev.streak + 1 : 1;
-    this.sections.push({ start, length, piece, streak, patterns: new Map() });
+    this.sections.push({ start, length, piece, streak, first: !prev, patterns: new Map() });
+    // hours of listening must not pile up memory
+    if (this.sections.length > 24) this.sections.shift();
+    if (this.sections.length > 4) this.sections[this.sections.length - 5].patterns.clear();
   }
 
   sectionAt(cycle) {
@@ -78,23 +90,29 @@ export class Conductor {
   }
 
   /**
-   * Arrangement inside a section: soft intro on entry, drum drop-out on the very last bar,
-   * so a transition is audible but never abrupt.
+   * Arrangement inside a section, so repeats develop instead of looping identically:
+   * new sections enter without melody, long sections "breathe" for one pass,
+   * and the last bar has a drum fill leading into what comes next.
    */
-  mutesFor(section, barInSection) {
+  arrangement(section, barInSection) {
     const muted = new Set(this.muted);
-    const index = this.sections.indexOf(section);
-    if (this.settings.medley) {
-      if (index > 0 && barInSection < 2) muted.add('melody');
-      if (barInSection === section.length - 1) muted.add('drums');
-    }
-    return muted;
+    const { bars, layers } = section.piece;
+    const pass = Math.floor(barInSection / bars);
+    const passes = Math.round(section.length / bars);
+    if (!section.first && barInSection < 2) muted.add('melody');
+    if (passes >= 4 && pass === 2) muted.add('melody');
+    const fill = barInSection === section.length - 1 && !!layers.drums && !this.drumOverride;
+    return { muted, fill };
   }
 
   patternFor(section, barInSection) {
-    const muted = this.mutesFor(section, barInSection);
-    const key = [...muted].sort().join();
-    if (!section.patterns.has(key)) section.patterns.set(key, compilePiece(section.piece, muted));
+    const { muted, fill } = this.arrangement(section, barInSection);
+    const key = `${[...muted].sort().join()}|${fill}`;
+    if (!section.patterns.has(key)) {
+      const override = this.drumOverride ?? (fill ? FILL : null);
+      const piece = override ? { ...section.piece, layers: { ...section.piece.layers, drums: override } } : section.piece;
+      section.patterns.set(key, compilePiece(piece, muted, this.settings.tempo));
+    }
     return section.patterns.get(key);
   }
 
@@ -123,6 +141,20 @@ export class Conductor {
     const prev = this.sections[this.sections.length - 1];
     this.extend(seed ?? randomSeed(), genreId);
     if (prev) this.sections[this.sections.length - 1].start = at;
+  }
+
+  /** New energy: rebuild the current and later sections with the same seed and key. */
+  retune() {
+    for (const s of this.sections) {
+      const p = s.piece;
+      s.piece = createPiece(this.byId[p.genreId], p.seed, { keyPc: p.keyPc, mode: p.mode, bpm: p.bpm, energy: this.settings.energy });
+    }
+    this.invalidate();
+  }
+
+  /** The scheduler starts again at cycle 0: carry the section that was playing to the start. */
+  restart(section = this.sections[this.sections.length - 1]) {
+    this.sections = [{ ...section, start: 0, first: true, patterns: new Map() }];
   }
 
   invalidate() {

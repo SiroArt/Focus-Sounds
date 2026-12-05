@@ -57,16 +57,36 @@ export function pieceExpression(piece, muted) {
 }
 
 /** Stand-alone code the user can paste into strudel.cc. */
-export function pieceSource(piece, muted) {
-  return `// ${piece.label} · seed ${piece.seed}\nsetcps(${+piece.cps.toFixed(4)})\n\n${pieceExpression(piece, muted)}\n`;
+export function pieceSource(piece, muted, tempo = 1) {
+  // keep the genre's loudness calibration, so running the code sounds like the autopilot
+  const trim = piece.trim === 1 ? '' : `.postgain(${piece.trim})`;
+  return `// ${piece.label} · seed ${piece.seed}\nsetcps(${+(piece.cps * tempo).toFixed(4)})\n\n${pieceExpression(piece, muted)}${trim}\n`;
 }
 
-const SCOPE = ['stack', 'note', 's', 'silence', 'n', 'sine', 'saw', 'perlin', 'rand', 'tri', 'square'];
+const SCOPE = ['stack', 'note', 's', 'silence', 'n', 'sine', 'saw', 'perlin', 'rand', 'tri', 'square', 'cat', 'seq', 'sound'];
 strudel.miniAllStrings(); // every plain string is mini notation
 
-export function compilePiece(piece, muted) {
-  const fn = new Function(...SCOPE, `return (${pieceExpression(piece, muted)});`);
-  const pattern = fn(...SCOPE.map((name) => strudel[name]));
+/** Evaluate a Strudel expression string with the allowed function names in scope. */
+export function evaluateExpression(expression) {
+  const fn = new Function(...SCOPE, `return (${expression}\n);`);
+  return fn(...SCOPE.map((name) => strudel[name]));
+}
+
+export function compilePiece(piece, muted, tempo = 1) {
+  const pattern = evaluateExpression(pieceExpression(piece, muted));
   // trim = per-genre loudness calibration; cps travels with each event so tempo changes are exact
-  return pattern.withValue((v) => ({ ...v, postgain: (v.postgain ?? 1) * piece.trim, cps: piece.cps }));
+  return pattern.withValue((v) => ({ ...v, postgain: (v.postgain ?? 1) * piece.trim, cps: piece.cps * tempo }));
+}
+
+/** Compile code from the editor. Accepts the format of pieceSource (comments + setcps + expression). */
+export function compileSource(source) {
+  let cps = 0.5;
+  const expression = source
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/setcps\(\s*([\d.]+)\s*\)\s*;?/, (_, v) => ((cps = Number(v)), ''))
+    .trim()
+    .replace(/;$/, '');
+  const pattern = evaluateExpression(expression);
+  if (!pattern?.queryArc) throw new Error('The code must end in a pattern, e.g. stack(...)');
+  return pattern.withValue((v) => ({ ...v, cps }));
 }

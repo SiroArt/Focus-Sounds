@@ -1,0 +1,309 @@
+// Ambience and masking noise in plain WebAudio. Everything is generated into short loop buffers
+// on this computer; nothing is downloaded. Separate from the music so it survives genre changes.
+const SR_SECONDS = 23; // base loop length; sources use different lengths so repeats don't line up
+
+const TAU = Math.PI * 2;
+
+// ---------- raw noise colours (written into Float32Array) ----------
+function white(d) {
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function pink(d) {
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < d.length; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + w * 0.0555179;
+    b1 = 0.99332 * b1 + w * 0.0750759;
+    b2 = 0.969 * b2 + w * 0.153852;
+    b3 = 0.8665 * b3 + w * 0.3104856;
+    b4 = 0.55 * b4 + w * 0.5329522;
+    b5 = -0.7616 * b5 - w * 0.016898;
+    d[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362;
+    b6 = w * 0.115926;
+  }
+}
+function brown(d) {
+  let last = 0;
+  for (let i = 0; i < d.length; i++) {
+    last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+    d[i] = last;
+  }
+}
+
+// one-pole filters, enough for shaping loop buffers
+function lowpass(d, sr, hz) {
+  const a = 1 - Math.exp((-TAU * hz) / sr);
+  let y = 0;
+  for (let i = 0; i < d.length; i++) d[i] = y += a * (d[i] - y);
+}
+function highpass(d, sr, hz) {
+  const a = 1 - Math.exp((-TAU * hz) / sr);
+  let y = 0;
+  for (let i = 0; i < d.length; i++) {
+    y += a * (d[i] - y);
+    d[i] -= y;
+  }
+}
+function setRms(d, target) {
+  let s = 0;
+  for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+  const k = target / (Math.sqrt(s / d.length) || 1);
+  for (let i = 0; i < d.length; i++) d[i] = Math.max(-1, Math.min(1, d[i] * k));
+}
+
+/** Short decaying sine/noise events scattered over a buffer (drops, crackles, chirps). Wraps around. */
+function sprinkle(d, sr, perSecond, make) {
+  const count = Math.round((d.length / sr) * perSecond);
+  for (let k = 0; k < count; k++) {
+    const start = Math.floor(Math.random() * d.length);
+    const { seconds, sample } = make();
+    const n = Math.floor(seconds * sr);
+    for (let i = 0; i < n; i++) d[(start + i) % d.length] += sample(i / sr, i / n);
+  }
+}
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/** Slow level movement that is periodic over the loop, so the seam is invisible. */
+function swell(d, cyclesList, floor, shape = 1) {
+  const phases = cyclesList.map(() => Math.random() * TAU);
+  for (let i = 0; i < d.length; i++) {
+    const t = i / d.length;
+    let m = 0;
+    for (let k = 0; k < cyclesList.length; k++) m += Math.sin(TAU * cyclesList[k] * t + phases[k]);
+    const u = (m / cyclesList.length + 1) / 2;
+    d[i] *= floor + (1 - floor) * u ** shape;
+  }
+}
+
+// ---------- the sound catalogue ----------
+// fill(data, sampleRate, channel) writes one channel; seconds = loop length.
+export const SOUNDS = [
+  {
+    id: 'speech', name: 'Voice Masker', group: 'Noise', seconds: 11,
+    hint: 'Shaped to the range of human speech. Best against calls.',
+    fill(d, sr) { pink(d); highpass(d, sr, 180); lowpass(d, sr, 3200); lowpass(d, sr, 5000); setRms(d, 0.16); },
+  },
+  { id: 'pink', name: 'Pink Noise', group: 'Noise', seconds: 11, fill(d) { pink(d); setRms(d, 0.14); } },
+  { id: 'brown', name: 'Brown Noise', group: 'Noise', seconds: 13, fill(d) { brown(d); setRms(d, 0.18); } },
+  { id: 'white', name: 'White Noise', group: 'Noise', seconds: 7, fill(d) { white(d); setRms(d, 0.08); } },
+  {
+    id: 'fan', name: 'Desk Fan', group: 'Noise', seconds: 12,
+    fill(d, sr) {
+      brown(d); lowpass(d, sr, 900); setRms(d, 0.14);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr;
+        d[i] += 0.025 * Math.sin(TAU * 110 * t) + 0.012 * Math.sin(TAU * 220 * t);
+      }
+    },
+  },
+  {
+    id: 'ocean', name: 'Ocean Waves', group: 'Nature', seconds: 47,
+    fill(d, sr) {
+      const deep = new Float32Array(d.length);
+      const foam = new Float32Array(d.length);
+      brown(deep); setRms(deep, 0.17);
+      pink(foam); highpass(foam, sr, 500); lowpass(foam, sr, 4500); setRms(foam, 0.12);
+      // waves of uneven length that together fill the loop exactly
+      const waves = Array.from({ length: 6 }, () => rand(0.7, 1.35));
+      const total = waves.reduce((a, b) => a + b, 0);
+      let start = 0;
+      for (const w of waves) {
+        const n = Math.round((w / total) * d.length);
+        const size = rand(0.65, 1);
+        for (let i = 0; i < n && start + i < d.length; i++) {
+          const x = i / n;
+          const rise = x < 0.45 ? (x / 0.45) ** 2 : Math.exp(-(x - 0.45) * 4.5) * (1 - ((x - 0.45) / 0.55) ** 4);
+          const wash = x < 0.4 ? 0 : Math.min(1, (x - 0.4) / 0.08) * Math.exp(-(x - 0.4) * 6) * (1 - x);
+          d[start + i] = deep[start + i] * (0.25 + size * rise) + foam[start + i] * (0.08 + size * 1.6 * wash);
+        }
+        start += n;
+      }
+    },
+  },
+  {
+    id: 'rain', name: 'Rain', group: 'Nature', seconds: 19,
+    fill(d, sr) {
+      pink(d); highpass(d, sr, 350); lowpass(d, sr, 6000); setRms(d, 0.09);
+      sprinkle(d, sr, 90, () => {
+        const f = rand(900, 4000), a = rand(0.01, 0.07);
+        return { seconds: 0.015, sample: (t, x) => a * Math.sin(TAU * f * t) * (1 - x) ** 3 };
+      });
+    },
+  },
+  {
+    id: 'stream', name: 'Forest Stream', group: 'Nature', seconds: 17,
+    fill(d, sr) {
+      pink(d); highpass(d, sr, 600); lowpass(d, sr, 3000); setRms(d, 0.04);
+      sprinkle(d, sr, 130, () => {
+        const f = rand(350, 1500), a = rand(0.008, 0.04), rise = rand(1.2, 2);
+        const seconds = rand(0.02, 0.07);
+        return { seconds, sample: (t, x) => a * Math.sin(TAU * f * t * (1 + (rise - 1) * x)) * Math.sin(Math.PI * x) };
+      });
+    },
+  },
+  {
+    id: 'wind', name: 'Wind', group: 'Nature', seconds: 31,
+    fill(d, sr) { pink(d); lowpass(d, sr, 700); highpass(d, sr, 90); setRms(d, 0.18); swell(d, [2, 3, 7], 0.15, 1.6); },
+  },
+  {
+    id: 'birds', name: 'Birdsong', group: 'Nature', seconds: 37,
+    fill(d, sr) {
+      d.fill(0);
+      sprinkle(d, sr, 0.35, () => {
+        const f = rand(2200, 4200), a = rand(0.02, 0.09), sweep = rand(-0.25, 0.35);
+        const notes = 2 + Math.floor(Math.random() * 5), len = rand(0.07, 0.14);
+        return {
+          seconds: notes * len,
+          sample: (t) => {
+            const x = (t % len) / len;
+            const phase = TAU * f * (x * len) * (1 + sweep * x * 0.5);
+            return x < 0.7 ? a * Math.sin(phase) * Math.sin((Math.PI * x) / 0.7) ** 2 : 0;
+          },
+        };
+      });
+    },
+  },
+  {
+    id: 'fire', name: 'Fireplace', group: 'Nature', seconds: 21,
+    fill(d, sr) {
+      brown(d); lowpass(d, sr, 500); setRms(d, 0.11); swell(d, [5, 11, 17], 0.6);
+      sprinkle(d, sr, 9, () => {
+        const a = rand(0.05, 0.35) * Math.random();
+        return { seconds: rand(0.002, 0.012), sample: (t, x) => a * (Math.random() * 2 - 1) * (1 - x) ** 2 };
+      });
+    },
+  },
+  {
+    id: 'crickets', name: 'Night Crickets', group: 'Nature', seconds: 16,
+    fill(d, sr, ch) {
+      brown(d); setRms(d, 0.03);
+      const voices = [[4100, 1.0, 0.025], [4600, 1.6, 0.012], [3700, 2.0, 0.008]];
+      for (const [f, period, amp] of voices) {
+        const offset = Math.random() + ch * 0.2;
+        for (let i = 0; i < d.length; i++) {
+          const t = i / sr;
+          const x = (t / period + offset) % 1;
+          if (x < 0.35) d[i] += amp * Math.sin(TAU * f * t) * Math.max(0, Math.sin(TAU * 28 * t)) * Math.sin((Math.PI * x) / 0.35);
+        }
+      }
+    },
+  },
+];
+
+/** Generate the two channels of one seamless loop. Plain numbers, so it can run in a worker. */
+export function makeChannels(sound, sr) {
+  const length = Math.floor((sound.seconds ?? SR_SECONDS) * sr);
+  const fade = Math.floor(0.5 * sr);
+  return [0, 1].map((ch) => {
+    // render a bit extra and crossfade it into the start, so the loop point is silent to the ear
+    const raw = new Float32Array(length + fade);
+    sound.fill(raw, sr, ch);
+    for (let i = 0; i < fade; i++) {
+      const x = i / fade;
+      raw[i] = raw[i] * Math.sqrt(x) + raw[length + i] * Math.sqrt(1 - x);
+    }
+    return raw.slice(0, length);
+  });
+}
+
+export function makeBuffer(ctx, sound, channels = makeChannels(sound, ctx.sampleRate)) {
+  const buf = ctx.createBuffer(2, channels[0].length, ctx.sampleRate);
+  channels.forEach((data, ch) => buf.copyToChannel(data, ch));
+  return buf;
+}
+
+export class Ambience {
+  /** generate(id, sampleRate) -> Promise of channel data; omit to generate on this thread. */
+  constructor(getContext, generate) {
+    this.getContext = getContext;
+    this.generate = generate;
+    this.pending = new Set();
+    this.active = new Map(); // id -> {source, gain}
+    this.cache = new Map();
+    this.levels = {}; // id -> 0..1
+    this.master = null;
+    this.masterLevel = 0.7;
+    this.running = false;
+  }
+
+  #output() {
+    const ctx = this.getContext();
+    if (!this.master) {
+      this.master = ctx.createGain();
+      this.master.gain.value = this.masterLevel ** 2 * 1.4;
+      this.master.connect(ctx.destination);
+    }
+    return this.master;
+  }
+
+  setMaster(v) {
+    this.masterLevel = v;
+    this.master?.gain.setTargetAtTime(v ** 2 * 1.4, this.getContext().currentTime, 0.05);
+  }
+
+  setLevel(id, v) {
+    this.levels[id] = v;
+    if (this.running) this.#apply(id);
+  }
+
+  #apply(id) {
+    const ctx = this.getContext();
+    const v = this.levels[id] ?? 0;
+    let node = this.active.get(id);
+    if (v > 0 && !node) {
+      const sound = SOUNDS.find((s) => s.id === id);
+      if (!sound) return;
+      if (!this.cache.has(id)) {
+        if (this.generate) return this.#load(sound);
+        this.cache.set(id, makeBuffer(ctx, sound));
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = this.cache.get(id);
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.#output());
+      source.start(0, Math.random() * source.buffer.duration);
+      node = { source, gain };
+      this.active.set(id, node);
+    }
+    if (!node) return;
+    node.gain.gain.setTargetAtTime(v ** 2, ctx.currentTime, 0.25);
+    if (v === 0) {
+      node.source.stop(ctx.currentTime + 1.5);
+      this.active.delete(id);
+    }
+  }
+
+  async #load(sound) {
+    if (this.pending.has(sound.id)) return;
+    this.pending.add(sound.id);
+    const ctx = this.getContext();
+    let channels;
+    try {
+      channels = await this.generate(sound.id, ctx.sampleRate);
+    } catch {
+      channels = undefined; // worker unavailable: fall back to generating here
+    }
+    this.cache.set(sound.id, makeBuffer(ctx, sound, channels));
+    this.pending.delete(sound.id);
+    // the slider or play state may have changed while we were waiting
+    if (this.running) this.#apply(sound.id);
+  }
+
+  start() {
+    this.running = true;
+    this.setMaster(this.masterLevel); // the slider may have moved while paused
+    Object.keys(this.levels).forEach((id) => this.#apply(id));
+  }
+
+  stop() {
+    this.running = false;
+    const ctx = this.getContext();
+    for (const { source, gain } of this.active.values()) {
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      source.stop(ctx.currentTime + 0.6);
+    }
+    this.active.clear();
+  }
+}
