@@ -199,12 +199,19 @@ check(!emptied.on && !emptied.override, 'switching every step off does not silen
 
 // reset button
 await page.evaluate(() => {
+  const input = document.querySelector('input[aria-label="All ambience"]');
+  input.value = 0.2;
+  input.dispatchEvent(new Event('input'));
+});
+const noiseBefore = await page.evaluate(() => JSON.stringify([window.__app.state.ambienceVolume, window.__app.state.ambience]));
+await page.evaluate(() => {
   const input = document.querySelector('input[aria-label="Tempo"]');
   input.value = 1.25;
   input.dispatchEvent(new Event('input'));
 });
 await click('Reset');
 check(await page.evaluate(() => window.__app.state.tempo === 1 && window.__app.state.musicVolume === 0.65), 'reset puts sliders back');
+check(noiseBefore === (await page.evaluate(() => JSON.stringify([window.__app.state.ambienceVolume, window.__app.state.ambience]))), 'reset leaves noise and nature alone');
 
 // worst case for masking: every ambience slider at the top, music on
 const loud = await page.evaluate(async () => {

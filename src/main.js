@@ -186,24 +186,16 @@ async function applyScene(scene) {
   render();
 }
 
-/** Undo accidental slider moves: levels back to normal, noise mix back to the chosen scene. */
+/** Undo accidental moves on the music side. Noise and nature are left exactly as they are. */
 function resetSliders() {
   const scene = SCENES.find((s) => s.name === state.scene);
   state.musicVolume = 0.65;
-  state.ambienceVolume = 0.7;
   state.tempo = conductor.settings.tempo = 1;
   state.energy = conductor.settings.energy = scene?.energy ?? 0.45;
-  if (scene) {
-    for (const s of SOUNDS) {
-      state.ambience[s.id] = scene.ambience[s.id] ?? 0;
-      ambience.setLevel(s.id, state.ambience[s.id]);
-    }
-  }
   conductor.muted.clear();
   state.padOn = false;
   applyPad();
   conductor.retune();
-  ambience.setMaster(state.ambienceVolume);
   if (playing) player.setMusicVolume(state.musicVolume);
   syncSliders();
   persist();
@@ -324,7 +316,7 @@ function slider(label, value, oninput, { min = 0, max = 1, step = 0.01, format }
 
 function build() {
   ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
-  ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put all sliders and layers back' }, 'Reset');
+  ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put music sliders and layers back (noise stays as it is)' }, 'Reset');
   ui.title = h('h2', {});
   ui.sub = h('p.sub', {});
   ui.bars = h('div.bars', {});
@@ -636,7 +628,7 @@ const HELP = [
   ['P / B', 'Beat pad on / off, random beat'],
   ['V', 'Show / hide Strudel code'],
   ['G', 'Start / stop focus timer'],
-  ['0', 'Reset sliders and layers'],
+  ['0', 'Reset music sliders, layers and drums'],
   ['H', 'This help'],
   ['Esc', 'Close help or leave a field'],
   ['Tab, Enter', 'Reach and press any button'],

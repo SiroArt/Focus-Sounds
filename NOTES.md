@@ -48,7 +48,7 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 ## Changed after your feedback
 
 - Smoother changes: old music fades and darkens over its last bars, the new one opens up; bridged changes glide in tempo
-- Reset button next to Pause (key 0): sliders, layers and drums back to normal, noise mix back to the chosen scene
+- Reset button next to Pause (key 0): music sliders, layers and drums back to normal; noise and nature are not touched
 - Ambience loops stop completely at 0 % "All ambience" (music and timer keep running)
 - Start timer button sits under the number fields
 - Beat pad: clearing it no longer silences the drums
