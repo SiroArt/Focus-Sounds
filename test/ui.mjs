@@ -197,6 +197,68 @@ await page.evaluate(() => (document.querySelector('.cell').click(), document.que
 const emptied = await padState();
 check(!emptied.on && !emptied.override, 'switching every step off does not silence the drums');
 
+// timer: pause holds the time, reset returns to the set minutes
+const clockText = () => page.$eval('.clock', (e) => e.textContent);
+const pressKey = async (k) => (await page.evaluate(() => document.activeElement.blur()), await page.keyboard.press(k));
+await pressKey('KeyL');
+await pressKey('KeyG');
+await sleep(2200);
+await pressKey('KeyG');
+const held = await clockText();
+await sleep(1500);
+check(held !== '25:00' && (await clockText()) === held, `timer pauses (${held})`);
+await pressKey('KeyG');
+await sleep(1600);
+check((await clockText()) < held, 'timer resumes');
+await pressKey('KeyL');
+check((await clockText()) === '25:00', 'timer reset');
+
+// Drums (Q) goes off while the beat pad plays and comes back as it was
+for (const wasOn of [true, false]) {
+  const r = await page.evaluate(async (on) => {
+    const { conductor, state } = window.__app;
+    const button = (t) => [...document.querySelectorAll('button')].find((b) => b.textContent === t);
+    conductor.muted.delete('drums');
+    if (!on) conductor.muted.add('drums');
+    button('Random beat').click();
+    const during = button('drums').classList.contains('active');
+    const padHeard = !conductor.arrangement(conductor.sections[0], 3).muted.has('drums');
+    button('Clear').click();
+    return { during, padHeard, after: !conductor.muted.has('drums'), pad: state.padOn };
+  }, wasOn);
+  check(!r.during && r.padHeard && r.after === wasOn && !r.pad, `beat pad and Drums button (Q ${wasOn ? 'on' : 'off'} before)`);
+}
+await page.evaluate(() => window.__app.conductor.muted.delete('drums'));
+
+// softness takes energy out of the high end
+const highs = async (value) => {
+  await page.evaluate((v) => {
+    const input = document.querySelector('input[aria-label="Softness"]');
+    input.value = v;
+    input.dispatchEvent(new Event('input'));
+  }, value);
+  await sleep(1500);
+  return page.evaluate(async () => {
+    const a = window.__app.player.getAnalyser();
+    const d = new Float32Array(a.frequencyBinCount);
+    const from = Math.round((4000 / a.context.sampleRate) * a.fftSize);
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < 60; i++) {
+      a.getFloatFrequencyData(d);
+      for (let k = from; k < d.length / 2; k++, n++) sum += 10 ** (Math.max(-140, d[k]) / 10);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return 10 * Math.log10(sum / n);
+  });
+};
+await page.evaluate(() => [...document.querySelectorAll('.card')].find((b) => b.textContent === 'Retrowave').click());
+if (!(await page.evaluate(() => window.__app.isPlaying()))) await click('Play');
+await sleep(9000);
+const bright = await highs(0);
+const soft = await highs(1);
+check(bright - soft > 6, `softness lowers highs by ${(bright - soft).toFixed(1)} dB`);
+
 // reset button
 await page.evaluate(() => {
   const input = document.querySelector('input[aria-label="All ambience"]');

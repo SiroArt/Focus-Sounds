@@ -6,7 +6,7 @@ let master = null; // music volume (noise has its own path)
 let analyser = null;
 
 // Timer that lives in a worker, so a hidden tab does not get its scheduler throttled.
-function workerTimers() {
+export function workerTimers() {
   const src = `const t={};onmessage=({data:[op,id,ms]})=>{if(op==='set')t[id]=setInterval(()=>postMessage(id),ms);else{clearInterval(t[id]);delete t[id]}}`;
   const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   const cbs = new Map();
@@ -37,7 +37,10 @@ export async function initPlayer() {
   master = new GainNode(ctx, { gain: 0 }); // fade up from silence, never down from full
   const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
   analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0.85 });
-  out.connect(master).connect(limiter).connect(ctx.destination);
+  shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 });
+  lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }); // Q is in dB: no peak
+  applySoftness();
+  out.connect(shelf).connect(lowpass).connect(master).connect(limiter).connect(ctx.destination);
   master.connect(analyser); // the analyser listens to the music alone
   bus = limiter;
 }
@@ -47,6 +50,20 @@ export const getAnalyser = () => analyser;
 let bus = null;
 /** Where everything audible should go: a limiter shared by music and ambience. */
 export const outputBus = () => bus ?? audioContext().destination;
+let shelf = null;
+let lowpass = null;
+let softness = 0.3;
+const applySoftness = () => {
+  if (!shelf) return;
+  const now = audioContext().currentTime;
+  shelf.gain.setTargetAtTime(-12 * softness, now, 0.05);
+  lowpass.frequency.setTargetAtTime(20000 * (4500 / 20000) ** softness, now, 0.05);
+};
+/** 0 = as composed, 1 = very mellow. Music only; ambience is not filtered. */
+export const setSoftness = (v) => {
+  softness = v;
+  applySoftness();
+};
 let volume = 0.65;
 let muted = false;
 const applyVolume = () => master?.gain.setTargetAtTime(muted ? 0 : volume * volume * 1.6, audioContext().currentTime, 0.05);

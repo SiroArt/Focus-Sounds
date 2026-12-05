@@ -5,7 +5,7 @@ Static website with noise, nature sounds and generated music, to cover colleague
 ## Use it
 
 - Open: `./start.sh`, or double-click `dist-single/index.html`. No server needed.
-- Space starts and stops, **1** is "Block out calls", **H** lists all keys.
+- Space starts and stops, **I/O** change softness, **1** is "Block out calls", **H** lists all keys.
 - Sample recordings: `listening/` (one per style, plus three medley changes).
 
 ## What you asked for
@@ -53,6 +53,10 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 - Start timer button sits under the number fields
 - Beat pad: clearing it no longer silences the drums
 - 45-minute hidden-tab test: never silent, no stalls, memory flat
+
+- Timer: G starts, pauses and resumes; L resets to the set time
+- Softness slider (I / O, default 30 %): takes the edge off high notes, music only
+- Drums button goes off while the beat pad plays and returns to how it was
 
 ## Good to know
 

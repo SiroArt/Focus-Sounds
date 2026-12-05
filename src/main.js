@@ -33,6 +33,7 @@ const state = load({
   medleyGenres: ids,
   energy: 0.45,
   tempo: 1,
+  softness: 0.3,
   musicOn: true,
   musicVolume: 0.65,
   ambienceVolume: 0.7,
@@ -53,7 +54,9 @@ Object.assign(conductor.settings, {
   medleyGenres: state.medleyGenres,
   energy: state.energy,
   tempo: state.tempo,
+  softness: state.softness,
 });
+player.setSoftness(state.softness);
 conductor.reset(randomSeed());
 
 const ambience = new Ambience(player.audioContext, generateInWorker, player.outputBus);
@@ -112,11 +115,6 @@ function jump(opts = {}) {
     // one extra bar, so the old music fades out (see Conductor.blend) instead of being cut
     conductor.replaceFrom(Math.max(player.currentCycle() + 0.1, player.scheduledUntil()) + 1, opts);
     queued = conductor.sections[conductor.sections.length - 1];
-    if (opts.piece) {
-      queued.piece = opts.piece;
-      const before = conductor.sections[conductor.sections.length - 2];
-      if (before?.bridge) before.piece = opts.piece;
-    }
     if (wasCustom) player.play(conductor.pattern()); // the scheduler still holds the user's code
   } else {
     const genre = conductor.byId[opts.genreId ?? conductor.settings.genreId];
@@ -191,6 +189,8 @@ function resetSliders() {
   const scene = SCENES.find((s) => s.name === state.scene);
   state.musicVolume = 0.65;
   state.tempo = conductor.settings.tempo = 1;
+  state.softness = conductor.settings.softness = 0.3;
+  player.setSoftness(0.3);
   state.energy = conductor.settings.energy = scene?.energy ?? 0.45;
   conductor.muted.clear();
   state.padOn = false;
@@ -288,7 +288,9 @@ async function runCode(source = ui.code.value) {
 function loadCode() {
   const p = shownSection.piece;
   const layers = conductor.drumOverride ? { ...p.layers, drums: conductor.drumOverride } : p.layers;
-  ui.code.value = pieceSource({ ...p, layers }, conductor.muted, state.tempo);
+  const muted = new Set(conductor.muted);
+  if (conductor.drumOverride) muted.delete('drums');
+  ui.code.value = pieceSource({ ...p, layers }, muted, state.tempo);
 }
 
 // ---------- view ----------
@@ -355,6 +357,13 @@ function build() {
     },
     { min: 0.75, max: 1.25 },
   );
+
+  ui.softness = slider('Softness', state.softness, (v) => {
+    state.softness = conductor.settings.softness = v;
+    player.setSoftness(v);
+    persist();
+  });
+  ui.softness.title = 'Takes the edge off high notes';
 
   ui.layers = Object.fromEntries(
     LAYERS.map((l) => [
@@ -476,7 +485,7 @@ function build() {
       h('div.nowtop', {}, ui.play, ui.reset, h('div', {}, ui.title, ui.sub)),
       ui.bars,
       h('div.row', {}, ui.next, ui.medley, ui.music, ui.fav),
-      h('div.sliders', {}, ui.musicVol, ui.energy, ui.tempo),
+      h('div.sliders', {}, ui.musicVol, ui.softness, ui.energy, ui.tempo),
       h('div.row', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers)),
       ui.status,
     ),
@@ -540,6 +549,7 @@ function syncSliders() {
   ui.energy.set(state.energy);
   ui.musicVol.set(state.musicVolume);
   ui.tempo.set(state.tempo);
+  ui.softness.set(state.softness);
   ui.ambVol.set(state.ambienceVolume);
 }
 
@@ -564,7 +574,7 @@ function render() {
   ui.medley.classList.toggle('active', state.medley);
   ui.music.textContent = state.musicOn ? 'Music: on' : 'Music: off';
   ui.music.classList.toggle('active', state.musicOn);
-  for (const l of LAYERS) ui.layers[l].classList.toggle('active', !conductor.muted.has(l) && !!shownSection.piece.layers[l]);
+  for (const l of LAYERS) ui.layers[l].classList.toggle('active', !conductor.muted.has(l) && !!shownSection.piece.layers[l] && !(l === 'drums' && state.padOn));
   const currentId = (upcoming() ?? shownSection).piece.genreId;
   for (const [id, { card, include }] of Object.entries(ui.genres)) {
     card.classList.toggle('active', id === currentId && state.musicOn && !custom);
@@ -627,7 +637,9 @@ const HELP = [
   ['Q W E R T', 'Drums, bass, chords, melody, extra'],
   ['P / B', 'Beat pad on / off, random beat'],
   ['V', 'Show / hide Strudel code'],
-  ['G', 'Start / stop focus timer'],
+  ['G', 'Start / pause focus timer'],
+  ['L', 'Reset focus timer'],
+  ['I / O', 'Less / more softness (tames high notes)'],
   ['0', 'Reset music sliders, layers and drums'],
   ['H', 'This help'],
   ['Esc', 'Close help or leave a field'],
@@ -635,6 +647,7 @@ const HELP = [
 ];
 
 function toggleLayer(layer) {
+  if (layer === 'drums' && state.padOn) return message('Your beat pad is playing the drums. Press P to go back.');
   conductor.muted.has(layer) ? conductor.muted.delete(layer) : conductor.muted.add(layer);
   render();
 }
@@ -647,7 +660,7 @@ function nudge(control, delta) {
 }
 
 function stepStyle(direction) {
-  const i = ids.indexOf(state.medley ? shownSection.piece.genreId : state.genreId);
+  const i = ids.indexOf(state.medley ? (upcoming() ?? shownSection).piece.genreId : state.genreId);
   chooseGenre(ids[(i + direction + ids.length) % ids.length]);
 }
 
@@ -668,6 +681,9 @@ const KEYS = {
   b: randomPad,
   v: () => (ui.codeBox.open = !ui.codeBox.open),
   g: () => click('[data-key=G]'),
+  l: () => click('[data-key=L]'),
+  i: () => nudge(ui.softness, -0.1),
+  o: () => nudge(ui.softness, 0.1),
   0: resetSliders,
   h: () => (ui.help.open ? ui.help.close() : ui.help.showModal()),
   arrowup: () => nudge(ui.musicVol, 0.05),

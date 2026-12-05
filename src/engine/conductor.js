@@ -40,6 +40,7 @@ export class Conductor {
       repeats: 2, // how many times an 8-bar section plays before the next one
       energy: 0.5,
       tempo: 1, // multiplier on every piece's own tempo
+      softness: 0.3,
     };
     this.drumOverride = null; // Strudel code from the beat pad, replaces the drum layer
     this.reset(randomSeed());
@@ -53,7 +54,7 @@ export class Conductor {
   }
 
   /** Append the next section after the last one. */
-  extend(forcedSeed, forcedGenreId) {
+  extend(forcedSeed, forcedGenreId, forcedPiece) {
     let prev = this.sections[this.sections.length - 1];
     const s = this.settings;
     let bridge = false;
@@ -87,7 +88,11 @@ export class Conductor {
 
     const genre = this.byId[genreId] ?? this.genres[0];
     const seed = forcedSeed ?? this.rng.int(0, 999999);
-    const piece = createPiece(genre, seed, opts);
+    const piece = forcedPiece ?? createPiece(genre, seed, opts);
+    if (forcedPiece && prev) {
+      const ratio = piece.bpm / prev.piece.bpm;
+      bridge = ![1, 2, 0.5].some((r) => Math.abs(ratio / r - 1) <= 0.07);
+    }
     if (bridge) {
       // two bars of the new key's chords alone, so the tempo change has no beat to clash with
       this.push({ piece, length: 2, streak: 1, bridge: true, fromCps: prev.piece.cps });
@@ -148,6 +153,8 @@ export class Conductor {
     if (!section.first && barInSection < 2) muted.add('melody');
     if (passes >= 4 && pass === 2) muted.add('melody');
     let fill = barInSection === section.length - 1 && !!layers.drums && !this.drumOverride && !section.piece.noFill;
+    // the beat pad takes over from the style's drums, whatever the Drums button says
+    if (this.drumOverride) muted.delete('drums');
     if (section.bridge) {
       for (const l of ['drums', 'bass', 'melody', 'extra']) muted.add(l);
       if (this.muted.has('chords') || !layers.chords) muted.delete('bass');
@@ -193,6 +200,17 @@ export class Conductor {
     }));
   }
 
+  /** A filter leaves high fundamentals alone, so notes above A5 are also turned down (up to 8 dB). */
+  soften(hap) {
+    const amount = this.settings.softness;
+    const note = hap.value.note;
+    if (!amount || note === undefined) return hap;
+    const midi = typeof note === 'number' ? note : strudel.noteToMidi(note);
+    if (midi <= 81) return hap;
+    const db = 8 * amount * Math.min(1, (midi - 81) / 7);
+    return hap.withValue((v) => ({ ...v, postgain: (v.postgain ?? 1) * 10 ** (-db / 20) }));
+  }
+
   /** The endless Strudel pattern. */
   pattern() {
     return new strudel.Pattern((state) => {
@@ -202,20 +220,20 @@ export class Conductor {
         const section = this.sectionAt(cycle);
         const local = cycle - section.start;
         const pat = this.patternFor(section, local).late(section.start);
-        haps.push(...pat.query(state.setSpan(span)).map((hap) => this.blend(section, hap)));
+        haps.push(...pat.query(state.setSpan(span)).map((hap) => this.soften(this.blend(section, hap))));
       }
       return haps;
     });
   }
 
   /** Apply new settings: keep what already played, rebuild from the next bar. */
-  replaceFrom(cycle, { seed, genreId } = {}) {
+  replaceFrom(cycle, { seed, genreId, piece } = {}) {
     const at = Math.max(0, Math.ceil(cycle));
     const current = this.sectionAt(Math.max(0, at - 1));
     this.sections = this.sections.filter((x) => x.start <= current.start);
     if (at <= current.start) this.sections.pop();
     else current.length = at - current.start;
-    this.extend(seed ?? randomSeed(), genreId);
+    this.extend(seed ?? randomSeed(), genreId, piece);
   }
 
   /** New energy: rebuild the current and later sections with the same seed and key. */

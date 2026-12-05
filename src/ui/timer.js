@@ -1,6 +1,6 @@
 // Focus timer (work / break) with a soft generated chime.
 import { h } from './dom.js';
-import { audioContext } from '../engine/player.js';
+import { audioContext, workerTimers } from '../engine/player.js';
 
 function chime() {
   const ctx = audioContext();
@@ -18,44 +18,59 @@ function chime() {
 }
 
 export function createTimer() {
+  const clock = workerTimers(); // on time even in a hidden, silent tab
   let end = null;
-  let phase = 'Focus';
+  let left = null; // milliseconds remaining while paused
   let handle = null;
+  let phase = 'Focus';
   const display = h('div.clock', {}, '25:00');
   const label = h('p.muted', {}, 'Focus');
   const focusMin = h('input', { type: 'number', min: '1', max: '120', value: '25', 'aria-label': 'Focus minutes' });
   const breakMin = h('input', { type: 'number', min: '1', max: '60', value: '5', 'aria-label': 'Break minutes' });
   const button = h('button', { 'data-key': 'G' }, 'Start timer');
+  const reset = h('button', { 'data-key': 'L' }, 'Reset timer');
   const minutes = () => Math.max(1, Number((phase === 'Focus' ? focusMin : breakMin).value) || 1);
   const show = (s) => (display.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
 
   const tick = () => {
-    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-    show(left);
-    if (left) return;
+    const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    show(seconds);
+    if (seconds) return;
     chime();
     phase = phase === 'Focus' ? 'Break' : 'Focus';
     label.textContent = phase;
     end = Date.now() + minutes() * 60000;
   };
+  const halt = () => {
+    if (handle !== null) clock.clearInterval(handle);
+    handle = null;
+  };
 
   button.onclick = () => {
-    if (handle) {
-      clearInterval(handle);
-      handle = null;
-      phase = 'Focus';
-      label.textContent = phase;
-      show(minutes() * 60);
-      button.textContent = 'Start timer';
+    if (handle !== null) {
+      left = Math.max(0, end - Date.now());
+      halt();
+      label.textContent = `${phase} (paused)`;
+      button.textContent = 'Resume timer';
       return;
     }
     audioContext().resume();
-    end = Date.now() + minutes() * 60000;
-    handle = setInterval(tick, 500);
+    end = Date.now() + (left ?? minutes() * 60000);
+    left = null;
+    label.textContent = phase;
+    handle = clock.setInterval(tick, 500);
     tick();
-    button.textContent = 'Stop timer';
+    button.textContent = 'Pause timer';
   };
-  focusMin.oninput = () => !handle && show(minutes() * 60);
+  reset.onclick = () => {
+    halt();
+    left = null;
+    phase = 'Focus';
+    label.textContent = phase;
+    show(minutes() * 60);
+    button.textContent = 'Start timer';
+  };
+  focusMin.oninput = () => handle === null && left === null && show(minutes() * 60);
 
   return h(
     'section.panel',
@@ -64,6 +79,6 @@ export function createTimer() {
     display,
     label,
     h('div.row', {}, h('label', {}, 'Focus ', focusMin), h('label', {}, 'Break ', breakMin)),
-    h('div.row.under', {}, button),
+    h('div.row.under', {}, button, reset),
   );
 }
