@@ -23,9 +23,10 @@ Static website with noise, nature sounds and generated music, to cover colleague
 
 ## What is there
 
-- **17 styles:** lo-fi, ambient; electro, house, techno, drum and bass; baroque, sonatina, nocturne;
-  retrowave, outrun; 8-bit, 16-bit, adventure, village, jump and run, kart.
-  The game styles are original tunes, not Zelda or Mario melodies.
+- **29 styles:** lo-fi, ambient; baroque, sonatina, nocturne; jazz trio, Celtic jig, dub reggae;
+  bossa nova, salsa; eurodance, Italo disco, modern pop, city pop; electro, house, techno, drum and bass;
+  retrowave, outrun; post-rock, indie rock; cartoon collectathon (Banjo-Kazooie manner), 8-bit, 16-bit,
+  adventure, village, jump and run, kart. All tunes are original; no game audio is used.
 - **Medley:** related keys; keeps, doubles or halves the tempo, otherwise a two-bar chords-only bridge.
 - **Noise and nature:** voice masker, pink, brown, white, fan, ocean, rain, stream, wind, birds, fire, crickets.
 - **Interaction:** scenes, beat pad, code view and editor, saved pieces, focus timer.

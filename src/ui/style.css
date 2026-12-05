@@ -41,7 +41,7 @@ input[type='checkbox'] { accent-color: var(--strong); }
 input[type='number'] { width: 4.2em; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 3px 5px; }
 main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
 @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 4px; }
 .cardwrap { position: relative; display: grid; }
 .card { text-align: left; padding-right: 26px; }
 .cardwrap input { position: absolute; top: 7px; right: 6px; }
