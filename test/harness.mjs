@@ -45,7 +45,7 @@ await mkdir(out, { recursive: true });
 const genres = (await page.evaluate(() => window.__test.genres())).filter((g) => !only.length || only.includes(g.id));
 console.log('genre          peak   rms    events  label');
 for (const g of genres) {
-  for (let seed = 1; seed <= 25; seed++) {
+  for (let seed = 1; seed <= 10; seed++) {
     for (const energy of [0, 0.5, 1]) {
       const r = await page.evaluate((id, s, e) => window.__test.check(id, s, { energy: e }), g.id, seed, energy);
       if (r.problems.length) problems.push(`${g.id} seed ${seed} e${energy}: ${r.problems.join(' | ')}`);

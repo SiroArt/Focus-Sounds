@@ -214,6 +214,30 @@ check((await clockText()) < held, 'timer resumes');
 await pressKey('KeyL');
 check((await clockText()) === '25:00', 'timer reset');
 
+// timer end: sound stops, title changes, break is offered, focus brings the sound back
+if (!(await page.evaluate(() => window.__app.isPlaying()))) await pressKey('Space');
+await sleep(800);
+await pressKey('KeyG');
+await page.evaluate(() => document.querySelector('.clock').closest('section').finishIn(1200));
+await sleep(3000);
+const ended = await page.evaluate(() => ({
+  playing: window.__app.isPlaying(),
+  loops: window.__app.ambience.active.size,
+  title: document.title,
+  clock: document.querySelector('.clock').textContent,
+  button: document.querySelector('[data-key=G]').textContent,
+}));
+check(!ended.playing && ended.loops === 0 && ended.title.startsWith('Time is up') && ended.clock === '00:00' && ended.button === 'Start break', `timer end silences and tells: ${JSON.stringify(ended)}`);
+await pressKey('KeyG'); // break: stays quiet
+await sleep(800);
+check(!(await page.evaluate(() => window.__app.isPlaying())) && (await page.title()) === 'Focus Sounds', 'break runs quietly');
+await page.evaluate(() => document.querySelector('.clock').closest('section').finishIn(500));
+await sleep(2000);
+await pressKey('KeyG'); // focus again
+await sleep(1500);
+check(await page.evaluate(() => window.__app.isPlaying()), 'next focus brings the sound back');
+await pressKey('KeyL');
+
 // Drums (Q) goes off while the beat pad plays and comes back as it was
 for (const wasOn of [true, false]) {
   const r = await page.evaluate(async (on) => {

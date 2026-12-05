@@ -59,6 +59,11 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 - Softness slider (I / O, default 30 %): takes the edge off high notes, music only
 - Drums button goes off while the beat pad plays and returns to how it was
 
+- Fireplace and night crickets have no noise underneath any more; mix a noise in yourself
+- Wind has gusts and a moving, whistling pitch
+- Timer end: stops at 00:00, sound stops (switch off with the checkbox), chime, window title "Time is up";
+  desktop notification only if the browser allows it. Start break keeps quiet, the next focus brings sound back
+
 ## Good to know
 
 - Strudel is AGPL-3.0: if you publish the site, publish the source too.

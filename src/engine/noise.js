@@ -51,6 +51,61 @@ function setRms(d, target) {
   for (let i = 0; i < d.length; i++) d[i] = Math.max(-1, Math.min(1, d[i] * k));
 }
 
+function setPeak(d, target) {
+  let peak = 0;
+  for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+  const k = target / (peak || 1);
+  for (let i = 0; i < d.length; i++) d[i] *= k;
+}
+
+/** Add one event at a given time, wrapping around the loop. */
+function place(d, sr, at, seconds, sample) {
+  const start = Math.floor(at * sr);
+  const n = Math.floor(seconds * sr);
+  for (let i = 0; i < n; i++) d[(start + i + d.length) % d.length] += sample(i / sr, i / n);
+}
+
+/**
+ * Wind: gusts (quicker to rise than to fall) steer both the level and the pitch of a resonance, which
+ * is what the ear recognises as wind rather than noise. Both channels share the gusts, one lagging.
+ */
+function windFill(d, sr, ch, shared, period) {
+  shared.lag ??= rand(0.3, 0.8);
+  shared.gusts ??= Array.from({ length: 6 }, (_, k) => ({
+    at: ((k + rand(0, 0.6)) * period) / 6,
+    rise: rand(1.5, 3.5),
+    fall: rand(3, 6),
+    size: rand(0.55, 1),
+  }));
+  const strength = (t) => {
+    let g = 0;
+    for (const gust of shared.gusts) {
+      const x = (((t - gust.at) % period) + period) % period;
+      if (x < gust.rise) g = Math.max(g, gust.size * Math.sin((Math.PI / 2) * (x / gust.rise)) ** 2);
+      else if (x < gust.rise + gust.fall) g = Math.max(g, gust.size * Math.cos((Math.PI / 2) * ((x - gust.rise) / gust.fall)) ** 2);
+    }
+    return 0.14 + 0.86 * g;
+  };
+  const air = new Float32Array(d.length);
+  pink(air);
+  setRms(air, 0.2);
+  let low = 0, band = 0, low2 = 0, band2 = 0, g = 0, f = 0, f2 = 0;
+  for (let i = 0; i < d.length; i++) {
+    if (i % 64 === 0) {
+      g = strength(i / sr - ch * shared.lag);
+      f = 2 * Math.sin((Math.PI * (170 + 620 * g * g)) / sr);
+      f2 = 2 * Math.sin((Math.PI * (480 + 650 * g)) / sr);
+    }
+    const x = air[i];
+    low += f * band;
+    band += f * (x - low - 0.45 * band); // broad, moving howl
+    low2 += f2 * band2;
+    band2 += f2 * (x - low2 - 0.09 * band2); // narrow whistle, strong gusts only
+    d[i] = (band + 0.12 * low) * g ** 1.4 + band2 * 0.09 * Math.max(0, g - 0.6);
+  }
+  setRms(d, 0.09);
+}
+
 /** Short decaying sine/noise events scattered over a buffer (drops, crackles, chirps). Wraps around. */
 function sprinkle(d, sr, perSecond, make) {
   const count = Math.round((d.length / sr) * perSecond);
@@ -142,8 +197,8 @@ export const SOUNDS = [
     },
   },
   {
-    id: 'wind', name: 'Wind', group: 'Nature', seconds: 31,
-    fill(d, sr) { pink(d); lowpass(d, sr, 700); highpass(d, sr, 90); setRms(d, 0.18); swell(d, [2, 3, 7], 0.15, 1.6); },
+    id: 'wind', name: 'Wind', group: 'Nature', seconds: 41,
+    fill(d, sr, ch, shared) { windFill(d, sr, ch, shared, this.seconds); },
   },
   {
     id: 'birds', name: 'Birdsong', group: 'Nature', seconds: 37,
@@ -164,28 +219,44 @@ export const SOUNDS = [
     },
   },
   {
-    id: 'fire', name: 'Fireplace', group: 'Nature', seconds: 21,
+    id: 'fire', name: 'Fireplace', group: 'Nature', seconds: 29,
+    // only the fire's own events, silence in between: mix a noise underneath if you want one
     fill(d, sr) {
-      brown(d); lowpass(d, sr, 500); setRms(d, 0.11); swell(d, [5, 11, 17], 0.6);
-      sprinkle(d, sr, 9, () => {
-        const a = rand(0.05, 0.35) * Math.random();
-        return { seconds: rand(0.002, 0.012), sample: (t, x) => a * (Math.random() * 2 - 1) * (1 - x) ** 2 };
-      });
+      d.fill(0);
+      const loop = this.seconds;
+      const click = (at, a) => place(d, sr, at, rand(0.002, 0.012), (t, x) => a * (Math.random() * 2 - 1) * (1 - x) ** 2);
+      for (let k = 0; k < loop * 2.2; k++) {
+        const at = rand(0, loop); // a cluster of tiny crackles
+        const loud = rand(0.15, 1) ** 2;
+        for (let j = 3 + Math.floor(Math.random() * 6); j > 0; j--) click(at + rand(0, 0.18), loud * rand(0.3, 1));
+      }
+      for (let k = 0; k < loop * 0.35; k++) {
+        const at = rand(0, loop), f = rand(80, 150), a = rand(0.4, 0.9);
+        click(at, 1.2);
+        place(d, sr, at, 0.09, (t, x) => a * Math.sin(TAU * f * t) * (1 - x) ** 3);
+      }
+      for (let k = 0; k < 4; k++) {
+        let y = 0; // a log settling
+        place(d, sr, rand(0, loop), rand(0.3, 0.5), (t, x) => (y += 0.03 * (Math.random() * 2 - 1 - y)) * 3.5 * Math.sin(Math.PI * x) * (1 - x));
+      }
+      setPeak(d, 0.55);
     },
   },
   {
     id: 'crickets', name: 'Night Crickets', group: 'Nature', seconds: 16,
     fill(d, sr, ch) {
-      brown(d); setRms(d, 0.03);
-      const voices = [[4100, 1.0, 0.025], [4600, 1.6, 0.012], [3700, 2.0, 0.008]];
+      d.fill(0);
+      const voices = [[4100, 1.0, 1], [4600, 1.6, 0.5], [3700, 2.0, 0.35]];
       for (const [f, period, amp] of voices) {
-        const offset = Math.random() + ch * 0.2;
-        for (let i = 0; i < d.length; i++) {
-          const t = i / sr;
-          const x = (t / period + offset) % 1;
-          if (x < 0.35) d[i] += amp * Math.sin(TAU * f * t) * Math.max(0, Math.sin(TAU * 28 * t)) * Math.sin((Math.PI * x) / 0.35);
+        const count = Math.round(this.seconds / period);
+        const offset = Math.random() * period + ch * 0.2;
+        for (let k = 0; k < count; k++) {
+          const level = amp * rand(0.7, 1);
+          place(d, sr, offset + k * (this.seconds / count) + rand(-0.08, 0.08), period * rand(0.28, 0.38),
+            (t, x) => level * Math.sin(TAU * f * t) * Math.max(0, Math.sin(TAU * 28 * t)) * Math.sin(Math.PI * x));
         }
       }
+      setPeak(d, 0.16);
     },
   },
 ];
@@ -194,10 +265,11 @@ export const SOUNDS = [
 export function makeChannels(sound, sr) {
   const length = Math.floor((sound.seconds ?? SR_SECONDS) * sr);
   const fade = Math.floor(0.5 * sr);
+  const shared = {}; // for sounds whose two channels must move together
   return [0, 1].map((ch) => {
     // render a bit extra and crossfade it into the start, so the loop point is silent to the ear
     const raw = new Float32Array(length + fade);
-    sound.fill(raw, sr, ch);
+    sound.fill(raw, sr, ch, shared);
     for (let i = 0; i < fade; i++) {
       const x = i / fade;
       raw[i] = raw[i] * Math.sqrt(x) + raw[length + i] * Math.sqrt(1 - x);

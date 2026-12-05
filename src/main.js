@@ -34,6 +34,7 @@ const state = load({
   energy: 0.45,
   tempo: 1,
   softness: 0.3,
+  timerPause: true,
   musicOn: true,
   musicVolume: 0.65,
   ambienceVolume: 0.7,
@@ -66,6 +67,7 @@ ambience.levels = { ...state.ambience };
 let playing = false;
 let custom = false; // true while the user's own code is playing
 let busy = false;
+let pausedByTimer = false;
 let customCode = ''; // last code that ran, so resume never picks up half-typed edits
 let queued = null; // section the user asked for that has not started yet
 let shownSection = conductor.sections[0];
@@ -85,6 +87,7 @@ async function setPlaying(on) {
   busy = true;
   try {
     if (on) {
+      pausedByTimer = false;
       await player.initPlayer();
       player.setMusicVolume(state.musicVolume);
       ambience.start();
@@ -157,7 +160,7 @@ const SCENES = [
   { name: 'At the sea', genreId: 'ambient', ambience: { ocean: 0.85, wind: 0.2 }, energy: 0.2, musicOn: true },
   { name: 'Rainy desk', genreId: 'lofi', ambience: { rain: 0.7, fire: 0.45 }, energy: 0.4, musicOn: true },
   { name: 'Forest, no music', ambience: { stream: 0.7, birds: 0.6, wind: 0.25 }, musicOn: false },
-  { name: 'Night shift', genreId: 'ambient', ambience: { crickets: 0.6, fire: 0.5 }, energy: 0.25, musicOn: true },
+  { name: 'Night shift', genreId: 'ambient', ambience: { crickets: 0.6, fire: 0.5, brown: 0.3 }, energy: 0.25, musicOn: true },
   { name: 'Momentum', genreId: 'retrowave', ambience: { pink: 0.3 }, energy: 0.7, musicOn: true },
   { name: 'Just noise', ambience: { speech: 0.75, pink: 0.45 }, musicOn: false },
 ];
@@ -531,7 +534,20 @@ function build() {
         'div.right',
         {},
         h('section.panel', {}, h('h3', {}, 'Noise & nature'), ui.ambVol, mixer),
-        createTimer(() => player.isPlaying() || playing),
+        (ui.timer = createTimer({
+          pauseSound: state.timerPause,
+          setPauseSound: (on) => ((state.timerPause = on), persist()),
+          onFinish: async () => {
+            while (busy) await new Promise((r) => setTimeout(r, 100));
+            if (!playing) return;
+            await setPlaying(false);
+            pausedByTimer = true;
+          },
+          onStart: (phase) => {
+            // a break stays quiet; the next focus phase brings the sound back
+            if (phase === 'Focus' && pausedByTimer) setPlaying(true);
+          },
+        })),
         h('section.panel', {}, h('h3', {}, 'Saved pieces'), ui.favs),
       ),
     ),
