@@ -365,6 +365,7 @@ const village = {
 // Swung genres use 12 steps per bar (triplet eighths).
 const platformer = {
   id: 'platformer',
+  noFill: true, // swung 12-step grid; the straight 16-step fill would trip it
   name: 'Jump & Run',
   group: 'Game',
   blurb: 'Bouncy swung hops, inspired by classic platform games.',

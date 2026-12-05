@@ -61,6 +61,8 @@ for (const g of genres) {
     if (wav) {
       const file = join(out, `${g.id}.wav`);
       await writeFile(file, Buffer.from(r.wav, 'base64'));
+      await mkdir(join(root, 'listening'), { recursive: true });
+      await writeFile(join(root, 'listening', `${g.id}.wav`), Buffer.from(r.wav, 'base64'));
       execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-lavfi', 'showspectrumpic=s=900x400:fscale=log', join(out, `${g.id}.png`)]);
     }
   }
@@ -69,6 +71,17 @@ const c = await page.evaluate(() => window.__test.conductor(7, 200));
 console.log(`conductor: ${c.sections.length} sections, ${c.empty} empty bars, ${c.gaps} gaps`);
 if (c.empty || c.gaps) problems.push('conductor: empty bars or gaps');
 
+const tr = await page.evaluate(() => window.__test.transitions(50));
+console.log(`medley: ${tr.changes} style changes, ${tr.bridged} bridged, ${tr.bad.length} tempo clashes`);
+if (tr.bad.length) problems.push(`tempo clash: ${tr.bad.join(' ; ')}`);
+const listening = join(root, 'listening');
+if (wantWav) await mkdir(listening, { recursive: true });
+for (const seed of [3, 8, 21]) {
+  const t = await page.evaluate((s) => window.__test.transition(s), seed);
+  console.log(`join rms ${t.before.toFixed(3)} -> ${t.join.toFixed(3)} -> ${t.after.toFixed(3)}  ${t.label}`);
+  if (t.errors.length) problems.push(`transition render: ${t.errors.join(' | ')}`);
+  if (wantWav) await writeFile(join(listening, `medley-change-${seed}.wav`), Buffer.from(t.wav, 'base64'));
+}
 console.log(`\nforeign requests: ${foreign.length} ${foreign.slice(0, 5).join(' ')}`);
 if (foreign.length) problems.push('page contacted other origins');
 console.log(problems.length ? `FAIL\n${[...new Set(problems)].slice(0, 30).join('\n')}` : 'PASS');

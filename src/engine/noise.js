@@ -214,7 +214,8 @@ export function makeBuffer(ctx, sound, channels = makeChannels(sound, ctx.sample
 
 export class Ambience {
   /** generate(id, sampleRate) -> Promise of channel data; omit to generate on this thread. */
-  constructor(getContext, generate) {
+  constructor(getContext, generate, getOutput) {
+    this.getOutput = getOutput;
     this.getContext = getContext;
     this.generate = generate;
     this.pending = new Set();
@@ -231,7 +232,7 @@ export class Ambience {
     if (!this.master) {
       this.master = ctx.createGain();
       this.master.gain.value = this.masterLevel ** 2 * 1.4;
-      this.master.connect(ctx.destination);
+      this.master.connect(this.getOutput?.() ?? ctx.destination);
     }
     return this.master;
   }

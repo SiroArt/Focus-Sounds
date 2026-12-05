@@ -13,6 +13,19 @@ const FILL = `stack(${[
   drums.tom('..........x..x..', { level: 0.3 }),
 ].join(', ')})`;
 
+const GROUPS = ['Focus', 'Electronic', 'Classical', 'Retro', 'Game'];
+
+/** A bpm inside the genre's range that is within 6% of the old tempo, its double or its half. */
+export function matchTempo(bpm, genre) {
+  const [lo, hi] = genre.bpm;
+  for (const ratio of [1, 2, 0.5]) {
+    const target = bpm * ratio;
+    const x = Math.round(Math.min(hi, Math.max(lo, target)));
+    if (Math.abs(x / target - 1) <= 0.06) return x;
+  }
+  return null;
+}
+
 export class Conductor {
   constructor(genres) {
     this.genres = genres;
@@ -39,8 +52,9 @@ export class Conductor {
 
   /** Append the next section after the last one. */
   extend(forcedSeed, forcedGenreId) {
-    const prev = this.sections[this.sections.length - 1];
+    let prev = this.sections[this.sections.length - 1];
     const s = this.settings;
+    let bridge = false;
     let genreId = s.genreId;
     const opts = { energy: s.energy };
 
@@ -50,7 +64,7 @@ export class Conductor {
         // stay in a genre for two sections, then change
         const stay = s.medleyGenres.includes(p.genreId) && prev.streak < 2;
         const others = s.medleyGenres.filter((id) => id !== p.genreId);
-        genreId = stay ? p.genreId : this.rng.pick(others.length ? others : s.medleyGenres);
+        genreId = stay ? p.genreId : this.pickNext(p);
       }
       if (forcedGenreId) genreId = forcedGenreId;
       const sameGenre = genreId === p.genreId;
@@ -59,6 +73,11 @@ export class Conductor {
       if (sameGenre) {
         opts.mode = p.mode;
         opts.bpm = p.bpm;
+      } else {
+        // keep the pulse (same, double or half tempo) when the new style allows it
+        const matched = matchTempo(p.bpm, this.byId[genreId]);
+        if (matched) opts.bpm = matched;
+        else bridge = !forcedGenreId; // a click should take effect at once
       }
       // gentle energy wave over time
       opts.energy = Math.min(1, Math.max(0, s.energy + this.rng.range(-0.15, 0.15)));
@@ -67,11 +86,36 @@ export class Conductor {
     const genre = this.byId[genreId] ?? this.genres[0];
     const seed = forcedSeed ?? this.rng.int(0, 999999);
     const piece = createPiece(genre, seed, opts);
+    if (bridge) {
+      // two bars of the new key's chords alone, so the tempo change has no beat to clash with
+      this.push({ piece, length: 2, streak: 1, bridge: true });
+      prev = this.sections[this.sections.length - 1];
+    }
     const start = prev ? prev.start + prev.length : 0;
     // without medley a section loops longer before it develops
     const length = piece.bars * (s.medley ? s.repeats : s.repeats * 2);
     const streak = prev && prev.piece.genreId === genre.id ? prev.streak + 1 : 1;
-    this.sections.push({ start, length, piece, streak, first: !prev, patterns: new Map() });
+    this.push({ piece, length, streak });
+  }
+
+  /** Next medley style: prefer one that can keep the tempo and is a close neighbour. */
+  pickNext(piece) {
+    const ids = this.settings.medleyGenres.filter((id) => id !== piece.genreId);
+    if (!ids.length) return this.settings.medleyGenres[0];
+    const here = GROUPS.indexOf(this.byId[piece.genreId].group);
+    return this.rng.weighted(
+      ids.map((id) => {
+        const g = this.byId[id];
+        const distance = Math.abs(GROUPS.indexOf(g.group) - here);
+        return [id, (matchTempo(piece.bpm, g) ? 8 : 1) / (1 + distance)];
+      }),
+    );
+  }
+
+  push({ piece, length, streak, bridge = false }) {
+    const prev = this.sections[this.sections.length - 1];
+    const start = prev ? prev.start + prev.length : 0;
+    this.sections.push({ start, length, piece, streak, bridge, first: !prev, patterns: new Map() });
     // hours of listening must not pile up memory
     if (this.sections.length > 24) this.sections.shift();
     if (this.sections.length > 4) this.sections[this.sections.length - 5].patterns.clear();
@@ -101,7 +145,12 @@ export class Conductor {
     const passes = Math.round(section.length / bars);
     if (!section.first && barInSection < 2) muted.add('melody');
     if (passes >= 4 && pass === 2) muted.add('melody');
-    const fill = barInSection === section.length - 1 && !!layers.drums && !this.drumOverride;
+    let fill = barInSection === section.length - 1 && !!layers.drums && !this.drumOverride && !section.piece.noFill;
+    if (section.bridge) {
+      for (const l of ['drums', 'bass', 'melody', 'extra']) muted.add(l);
+      if (this.muted.has('chords') || !layers.chords) muted.delete('bass');
+      fill = false;
+    }
     return { muted, fill };
   }
 
@@ -111,7 +160,10 @@ export class Conductor {
     if (!section.patterns.has(key)) {
       const override = this.drumOverride ?? (fill ? FILL : null);
       const piece = override ? { ...section.piece, layers: { ...section.piece.layers, drums: override } } : section.piece;
-      section.patterns.set(key, compilePiece(piece, muted, this.settings.tempo));
+      let pattern = compilePiece(piece, muted, this.settings.tempo);
+      // chords alone are much quieter than a full arrangement: lift them so the bridge isn't a hole
+      if (section.bridge) pattern = pattern.withValue((v) => ({ ...v, postgain: v.postgain * 2.5 }));
+      section.patterns.set(key, pattern);
     }
     return section.patterns.get(key);
   }
@@ -138,9 +190,7 @@ export class Conductor {
     this.sections = this.sections.filter((x) => x.start <= current.start);
     if (at <= current.start) this.sections.pop();
     else current.length = at - current.start;
-    const prev = this.sections[this.sections.length - 1];
     this.extend(seed ?? randomSeed(), genreId);
-    if (prev) this.sections[this.sections.length - 1].start = at;
   }
 
   /** New energy: rebuild the current and later sections with the same seed and key. */

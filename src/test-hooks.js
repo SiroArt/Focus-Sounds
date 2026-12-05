@@ -70,6 +70,55 @@ window.__test = {
     const { buffer, events, errors } = await renderOffline(compilePiece(piece), piece.cps, n);
     return { ...stats(buffer, n / piece.cps), events, errors: errors.slice(0, 3), label: piece.label, wav: wav ? toWavBase64(buffer) : null };
   },
+  /** Every genre change over many medleys: tempo must be matched or bridged. */
+  transitions(seeds = 50) {
+    let changes = 0;
+    let bridged = 0;
+    const bad = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const c = new Conductor(GENRES);
+      c.settings.medley = true;
+      c.reset(seed);
+      while (c.sections.length < 20) c.extend();
+      c.sections.slice(1).forEach((now, i) => {
+        const before = c.sections[i];
+        if (before.piece.genreId === now.piece.genreId) return;
+        changes++;
+        const r = now.piece.bpm / before.piece.bpm;
+        if (now.bridge) bridged++;
+        else if (![1, 2, 0.5].some((t) => Math.abs(r / t - 1) <= 0.07)) bad.push(`${before.piece.label} -> ${now.piece.label}`);
+      });
+    }
+    return { changes, bridged, bad: bad.slice(0, 5) };
+  },
+  /** Render the join between two medley sections: 4 bars before, 4 (plus bridge) after. */
+  async transition(seed) {
+    const c = new Conductor(GENRES);
+    c.settings.medley = true;
+    c.reset(seed);
+    while (c.sections.length < 8) c.extend();
+    const next = c.sections.findIndex((s, i) => i > 0 && s.piece.genreId !== c.sections[i - 1].piece.genreId);
+    const at = c.sections[next].start;
+    const bars = c.sections[next].bridge ? 8 : 6;
+    const pat = c.pattern().early(at - 4);
+    const { buffer, barStart, errors } = await renderOffline(pat, c.sections[next - 1].piece.cps, 4 + bars);
+    const rms = (from, to) => {
+      const a = Math.floor(barStart[from] * buffer.sampleRate);
+      const b = Math.floor(barStart[to] * buffer.sampleRate);
+      let sum = 0;
+      for (const v of buffer.getChannelData(0).subarray(a, b)) sum += v * v;
+      return Math.sqrt(sum / (b - a));
+    };
+    const afterBridge = c.sections[next].bridge ? 6 : 4;
+    return {
+      label: `${c.sections[next - 1].piece.label} -> ${c.sections[next].piece.label}${c.sections[next].bridge ? ' (bridged)' : ''}`,
+      before: rms(2, 4),
+      join: rms(4, 6),
+      after: rms(afterBridge, 4 + bars),
+      errors: errors.slice(0, 3),
+      wav: toWavBase64(buffer),
+    };
+  },
   conductor(seed, cycles, medley = true) {
     const c = new Conductor(GENRES);
     c.settings.medley = medley;

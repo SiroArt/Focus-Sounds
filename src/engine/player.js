@@ -38,11 +38,15 @@ export async function initPlayer() {
   const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
   analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0.85 });
   out.connect(master).connect(limiter).connect(ctx.destination);
-  limiter.connect(analyser);
+  master.connect(analyser); // the analyser listens to the music alone
+  bus = limiter;
 }
 
 export const audioContext = () => strudel.getAudioContext();
 export const getAnalyser = () => analyser;
+let bus = null;
+/** Where everything audible should go: a limiter shared by music and ambience. */
+export const outputBus = () => bus ?? audioContext().destination;
 let volume = 0.65;
 let muted = false;
 const applyVolume = () => master?.gain.setTargetAtTime(muted ? 0 : volume * volume * 1.6, audioContext().currentTime, 0.05);
@@ -72,7 +76,8 @@ export const scheduledUntil = () => (isPlaying() ? repl.scheduler.lastEnd : 0);
 export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {
   const previous = strudel.getAudioContext();
   if (previous.state !== 'closed') await previous.close();
-  const seconds = cycles / cps + 2; // room for tails
+  const slowest = Math.min(cps, ...pattern.queryArc(0, cycles).map((h) => h.value.cps ?? cps));
+  const seconds = cycles / slowest + 2; // room for tails
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
   strudel.setAudioContext(ctx);
   strudel.setSuperdoughAudioController(null); // rebuilt lazily on the new context
@@ -83,11 +88,16 @@ export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {
     .filter((h) => h.hasOnset())
     .sort((a, b) => a.whole.begin.valueOf() - b.whole.begin.valueOf());
   const errors = [];
+  // each bar may carry its own tempo (medley), so work out when every bar starts
+  const barCps = Array.from({ length: cycles }, (_, i) => haps.find((h) => Math.floor(h.whole.begin.valueOf()) === i)?.value.cps ?? cps);
+  const barStart = barCps.reduce((acc, c) => [...acc, acc[acc.length - 1] + 1 / c], [0]);
   for (const hap of haps) {
     try {
       hap.ensureObjectValue();
-      const t = hap.whole.begin.valueOf() / cps;
-      await strudel.superdough(hap.value, t, hap.duration.valueOf() / cps, cps, hap.whole.begin.valueOf());
+      const begin = hap.whole.begin.valueOf();
+      const i = Math.floor(begin);
+      const t = barStart[i] + (begin - i) / barCps[i];
+      await strudel.superdough(hap.value, t, hap.duration.valueOf() / barCps[i], barCps[i], begin);
     } catch (err) {
       errors.push(String(err?.message ?? err));
     }
@@ -96,5 +106,5 @@ export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {
   strudel.setAudioContext(null);
   strudel.setSuperdoughAudioController(null);
   strudel.resetGlobalEffects();
-  return { buffer, events: haps.length, errors };
+  return { buffer, events: haps.length, errors, barStart };
 }

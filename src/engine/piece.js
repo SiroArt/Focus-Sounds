@@ -35,6 +35,7 @@ export function createPiece(genre, seed, opts = {}) {
   return {
     genreId: genre.id,
     genreName: genre.name,
+    noFill: !!genre.noFill,
     trim: genre.trim ?? 1,
     seed,
     keyPc,

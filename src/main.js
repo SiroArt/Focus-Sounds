@@ -56,7 +56,7 @@ Object.assign(conductor.settings, {
 });
 conductor.reset(randomSeed());
 
-const ambience = new Ambience(player.audioContext, generateInWorker);
+const ambience = new Ambience(player.audioContext, generateInWorker, player.outputBus);
 ambience.masterLevel = state.ambienceVolume;
 ambience.levels = { ...state.ambience };
 
@@ -531,7 +531,7 @@ function render() {
   ui.music.textContent = state.musicOn ? 'Music: on' : 'Music: off';
   ui.music.classList.toggle('active', state.musicOn);
   for (const l of LAYERS) ui.layers[l].classList.toggle('active', !conductor.muted.has(l) && !!shownSection.piece.layers[l]);
-  const currentId = state.medley ? shownSection.piece.genreId : state.genreId;
+  const currentId = shownSection.piece.genreId;
   for (const [id, { card, include }] of Object.entries(ui.genres)) {
     card.classList.toggle('active', id === currentId && state.musicOn && !custom);
     include.checked = state.medleyGenres.includes(id);

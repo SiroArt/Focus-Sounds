@@ -167,6 +167,35 @@ await domClick('Load current piece');
 const cps = Number((await page.$eval('textarea', (t) => t.value)).match(/setcps\(([\d.]+)\)/)[1]);
 check(Math.abs(cps * 240 - bpm * 1.25) < 2 || Math.abs(cps * 180 - bpm * 1.25) < 2, `loaded code keeps the tempo setting (${cps} cps, ${bpm} bpm)`);
 
+// worst case for masking: every ambience slider at the top, music on
+const loud = await page.evaluate(async () => {
+  const { ambience, player } = window.__app;
+  const tap = new AnalyserNode(player.audioContext(), { fftSize: 32768 });
+  player.outputBus().connect(tap);
+  const saved = { ...ambience.levels };
+  const master = ambience.masterLevel;
+  ambience.setMaster(1);
+  for (const id of ['speech', 'pink', 'brown', 'white', 'fan', 'ocean', 'rain', 'stream', 'wind', 'birds', 'fire', 'crickets']) ambience.setLevel(id, 1);
+  await new Promise((r) => setTimeout(r, 5000));
+  const d = new Float32Array(tap.fftSize);
+  let peak = 0;
+  let clipped = 0;
+  let total = 0;
+  for (let i = 0; i < 12; i++) {
+    tap.getFloatTimeDomainData(d);
+    for (const v of d) {
+      peak = Math.max(peak, Math.abs(v));
+      if (Math.abs(v) > 1) clipped++;
+      total++;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  for (const id of Object.keys(ambience.levels)) ambience.setLevel(id, saved[id] ?? 0);
+  ambience.setMaster(master);
+  return { peak, share: clipped / total };
+});
+check(loud.share < 0.0005, `everything at maximum: peak ${loud.peak.toFixed(2)}, clipped samples ${(loud.share * 100).toFixed(3)}%`);
+
 await page.setViewport({ width: 390, height: 800 });
 await sleep(300);
 check(await page.evaluate(() => document.documentElement.scrollWidth <= 391), 'no sideways scroll on a phone');
