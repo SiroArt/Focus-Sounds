@@ -1,0 +1,53 @@
+# Focus Sounds: notes (2026-12-05)
+
+Static website with noise, nature sounds and generated music, to cover colleagues' team calls.
+
+## Use it
+
+- Open: `./start.sh`, or double-click `dist-single/index.html`. No server needed.
+- Space starts and stops, **1** is "Block out calls", **H** lists all keys.
+- Sample recordings: `listening/` (one per style, plus three medley changes).
+
+## What you asked for
+
+- Noise for work, so you don't hear colleagues
+- Beats made with Strudel, on a static website
+- Generated on the computer: no streams, no big files
+- Different genres, variation, interactive, endless medleys
+- Classical, electro, drum and bass, retrowave, 8-bit, 16-bit, game-inspired
+- Ocean and nature sounds
+- Desktop first, phone is an afterthought
+- Simple, serious, almost uninteresting look
+- Keyboard controls
+- Keep improving without calling you
+
+## What is there
+
+- **17 styles:** lo-fi, ambient; electro, house, techno, drum and bass; baroque, sonatina, nocturne;
+  retrowave, outrun; 8-bit, 16-bit, adventure, village, jump and run, kart.
+  The game styles are original tunes, not Zelda or Mario melodies.
+- **Medley:** related keys; keeps, doubles or halves the tempo, otherwise a two-bar chords-only bridge.
+- **Noise and nature:** voice masker, pink, brown, white, fan, ocean, rain, stream, wind, birds, fire, crickets.
+- **Interaction:** scenes, beat pad, code view and editor, saved pieces, focus timer.
+
+## Not checked: needs your ears
+
+Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes and controls.
+
+- [ ] Does the voice masker really cover your colleagues?
+- [ ] Low rumble in drum and bass?
+- [ ] 8-bit and jump-and-run leads: long notes fade quickly
+- [ ] Medley bridges are a bit quieter than the rest
+- [ ] Which styles grate?
+
+## Open
+
+- [ ] 45-minute hidden-tab soak test: started, result not in yet
+- Classical styles still have some awkward intervals and parallel fifths
+- After a long time in your own code, going back to autopilot may play up to a bar of another section first
+
+## Good to know
+
+- Strudel is AGPL-3.0: if you publish the site, publish the source too.
+- Develop: `npm run dev`, `npm run build`, `npm test`. See `README.md` and `src/genres/CONTRACT.md`.
+- Local git only, nothing pushed.
