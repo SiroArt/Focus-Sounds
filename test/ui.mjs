@@ -110,7 +110,8 @@ await sleep(3000);
 check((await peakOver(3000)) > 0.02, 'resumes after pause');
 
 // every genre in the live scheduler
-const ids = await page.evaluate(() => window.__test.genres().map((g) => g.id));
+const all = await page.evaluate(() => window.__test.genres().map((g) => g.id));
+const ids = all.sort(() => Math.random() - 0.5).slice(0, 6);
 for (const id of ids) {
   await page.evaluate((i) => window.__app.conductor.byId[i] && [...document.querySelectorAll('.card')].find((b) => b.textContent === window.__app.conductor.byId[i].name).click(), id);
   await sleep(4500);

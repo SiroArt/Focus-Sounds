@@ -5,6 +5,7 @@ import { createPiece, compilePiece } from './piece.js';
 import { relatedKeys } from './theory.js';
 import { makeRng, randomSeed } from './rng.js';
 import { drums } from './compose.js';
+import { GROUPS } from '../genres/groups.js';
 
 // a soft one-bar fill that grows towards the downbeat
 const FILL = `stack(${[
@@ -12,8 +13,6 @@ const FILL = `stack(${[
   drums.snare('....o...o.o.oxox', { level: 0.28 }),
   drums.tom('..........x..x..', { level: 0.3 }),
 ].join(', ')})`;
-
-const GROUPS = ['Focus', 'Electronic', 'Classical', 'Retro', 'Game'];
 
 /** A bpm inside the genre's range that is within 6% of the old tempo, its double or its half. */
 export function matchTempo(bpm, genre) {

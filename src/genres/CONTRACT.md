@@ -6,7 +6,7 @@ Each file in `src/genres/` default-exports an array of genre objects. See `focus
 {
   id: 'kebab-id',            // unique
   name: 'Shown in the UI',
-  group: 'Focus' | 'Electronic' | 'Classical' | 'Retro' | 'Game',
+  group: one of GROUPS in ./groups.js,
   blurb: 'one short line',
   bpm: [lo, hi],
   modes: ['major', ...],     // keys of MODES in engine/theory.js
@@ -47,3 +47,11 @@ Must print PASS: no errors, peak <= 0.95, RMS 0.075–0.115 for every seed (set 
 there should be clear low end, and energy above 10 kHz should be weak.
 The build includes every file in src/genres/, so if the build fails in someone else's half-written file, wait and retry.
 Edit only your own genre file. Do not commit.
+
+## More notes
+
+- Also known to work: pw (pulse width), fmdecay, fmsustain. `vowel("a|e|i|o|u")` only after you have confirmed it in a render.
+- Set `noFill: true` for swung 12-step or 6/8 grids (the engine's drum fill is straight 16ths).
+- Extra percussion helpers belong inside your genre file, not in engine/.
+- Names and blurbs are generic: no trademarks, game, studio or composer names.
+- The harness renders without the app's Softness filter. Keep leads soft anyway.
