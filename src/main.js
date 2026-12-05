@@ -109,9 +109,14 @@ function jump(opts = {}) {
   custom = false;
   if (playing && player.isPlaying()) {
     // not before what the scheduler has already sent, or the new section loses its downbeat
-    conductor.replaceFrom(Math.max(player.currentCycle() + 0.1, player.scheduledUntil()), opts);
+    // one extra bar, so the old music fades out (see Conductor.blend) instead of being cut
+    conductor.replaceFrom(Math.max(player.currentCycle() + 0.1, player.scheduledUntil()) + 1, opts);
     queued = conductor.sections[conductor.sections.length - 1];
-    if (opts.piece) queued.piece = opts.piece;
+    if (opts.piece) {
+      queued.piece = opts.piece;
+      const before = conductor.sections[conductor.sections.length - 2];
+      if (before?.bridge) before.piece = opts.piece;
+    }
     if (wasCustom) player.play(conductor.pattern()); // the scheduler still holds the user's code
   } else {
     const genre = conductor.byId[opts.genreId ?? conductor.settings.genreId];
@@ -172,12 +177,38 @@ async function applyScene(scene) {
     state.medley = conductor.settings.medley = false;
     jump({ genreId: scene.genreId });
   }
+  state.scene = scene.name;
   persist();
   syncSliders();
   if (!playing) await setPlaying(true);
   else if (!state.musicOn) player.stop();
   else if (!player.isPlaying()) await startMusic();
   render();
+}
+
+/** Undo accidental slider moves: levels back to normal, noise mix back to the chosen scene. */
+function resetSliders() {
+  const scene = SCENES.find((s) => s.name === state.scene);
+  state.musicVolume = 0.65;
+  state.ambienceVolume = 0.7;
+  state.tempo = conductor.settings.tempo = 1;
+  state.energy = conductor.settings.energy = scene?.energy ?? 0.45;
+  if (scene) {
+    for (const s of SOUNDS) {
+      state.ambience[s.id] = scene.ambience[s.id] ?? 0;
+      ambience.setLevel(s.id, state.ambience[s.id]);
+    }
+  }
+  conductor.muted.clear();
+  state.padOn = false;
+  applyPad();
+  conductor.retune();
+  ambience.setMaster(state.ambienceVolume);
+  if (playing) player.setMusicVolume(state.musicVolume);
+  syncSliders();
+  persist();
+  render();
+  message('Sliders reset.');
 }
 
 // ---------- favourites ----------
@@ -204,10 +235,13 @@ function playFavorite(f) {
 // ---------- beat pad ----------
 function padCode() {
   const parts = PAD_ROWS.map(([id]) => drums[id](state.pad[id])).filter(Boolean);
-  return parts.length ? `stack(${parts.join(', ')})` : 'silence';
+  return parts.length ? `stack(${parts.join(', ')})` : null;
 }
 function applyPad() {
-  conductor.drumOverride = state.padOn ? padCode() : null;
+  // an empty grid must never silence the drums: switch the pad off and give the style its own back
+  const code = padCode();
+  if (!code) state.padOn = false;
+  conductor.drumOverride = state.padOn ? code : null;
   conductor.invalidate();
   persist();
 }
@@ -290,6 +324,7 @@ function slider(label, value, oninput, { min = 0, max = 1, step = 0.01, format }
 
 function build() {
   ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
+  ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put all sliders and layers back' }, 'Reset');
   ui.title = h('h2', {});
   ui.sub = h('p.sub', {});
   ui.bars = h('div.bars', {});
@@ -446,7 +481,7 @@ function build() {
     h(
       'section.panel.now',
       {},
-      h('div.nowtop', {}, ui.play, h('div', {}, ui.title, ui.sub)),
+      h('div.nowtop', {}, ui.play, ui.reset, h('div', {}, ui.title, ui.sub)),
       ui.bars,
       h('div.row', {}, ui.next, ui.medley, ui.music, ui.fav),
       h('div.sliders', {}, ui.musicVol, ui.energy, ui.tempo),
@@ -470,6 +505,7 @@ function build() {
               {
                 onclick: () => {
                   state.pad = emptyPad();
+                  state.padOn = false;
                   applyPad();
                   render();
                 },
@@ -511,12 +547,18 @@ function syncSliders() {
   for (const s of SOUNDS) ui.sounds[s.id].set(state.ambience[s.id] ?? 0);
   ui.energy.set(state.energy);
   ui.musicVol.set(state.musicVolume);
+  ui.tempo.set(state.tempo);
+  ui.ambVol.set(state.ambienceVolume);
 }
+
+/** The section the user asked for, while the old one is still fading out. */
+const upcoming = () => (playing && !custom && queued && queued.start > player.currentCycle() ? queued : null);
 
 function renderNow() {
   const p = shownSection.piece;
+  const next = upcoming();
   ui.title.textContent = custom ? 'Your own code' : state.musicOn ? p.genreName : 'Ambience only';
-  ui.sub.textContent = custom || !state.musicOn ? '' : `${NAMES[p.keyPc].toUpperCase()} ${p.mode} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}`;
+  ui.sub.textContent = custom || !state.musicOn ? '' : `${NAMES[p.keyPc].toUpperCase()} ${p.mode} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next.piece.genreName}` : ''}`;
   const cycle = Math.floor(player.currentCycle());
   const local = playing && state.musicOn && !custom ? cycle - shownSection.start : -1;
   const count = custom || !state.musicOn ? 0 : p.bars;
@@ -531,7 +573,7 @@ function render() {
   ui.music.textContent = state.musicOn ? 'Music: on' : 'Music: off';
   ui.music.classList.toggle('active', state.musicOn);
   for (const l of LAYERS) ui.layers[l].classList.toggle('active', !conductor.muted.has(l) && !!shownSection.piece.layers[l]);
-  const currentId = shownSection.piece.genreId;
+  const currentId = (upcoming() ?? shownSection).piece.genreId;
   for (const [id, { card, include }] of Object.entries(ui.genres)) {
     card.classList.toggle('active', id === currentId && state.musicOn && !custom);
     include.checked = state.medleyGenres.includes(id);
@@ -594,6 +636,7 @@ const HELP = [
   ['P / B', 'Beat pad on / off, random beat'],
   ['V', 'Show / hide Strudel code'],
   ['G', 'Start / stop focus timer'],
+  ['0', 'Reset sliders and layers'],
   ['H', 'This help'],
   ['Esc', 'Close help or leave a field'],
   ['Tab, Enter', 'Reach and press any button'],
@@ -633,6 +676,7 @@ const KEYS = {
   b: randomPad,
   v: () => (ui.codeBox.open = !ui.codeBox.open),
   g: () => click('[data-key=G]'),
+  0: resetSliders,
   h: () => (ui.help.open ? ui.help.close() : ui.help.showModal()),
   arrowup: () => nudge(ui.musicVol, 0.05),
   arrowdown: () => nudge(ui.musicVol, -0.05),

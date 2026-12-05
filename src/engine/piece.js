@@ -76,7 +76,13 @@ export function evaluateExpression(expression) {
 export function compilePiece(piece, muted, tempo = 1) {
   const pattern = evaluateExpression(pieceExpression(piece, muted));
   // trim = per-genre loudness calibration; cps travels with each event so tempo changes are exact
-  return pattern.withValue((v) => ({ ...v, postgain: (v.postgain ?? 1) * piece.trim, cps: piece.cps * tempo }));
+  return pattern.withValue((v) => ({
+    ...v,
+    postgain: (v.postgain ?? 1) * piece.trim,
+    cps: piece.cps * tempo,
+    // the browser's delay line tops out at 1 s; slow styles can ask for more
+    ...(v.delaytime > 1 && { delaytime: 1 }),
+  }));
 }
 
 /** Compile code from the editor. Accepts the format of pieceSource (comments + setcps + expression). */

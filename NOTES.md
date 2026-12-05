@@ -42,9 +42,17 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 
 ## Open
 
-- [ ] 45-minute hidden-tab soak test: started, result not in yet
 - Classical styles still have some awkward intervals and parallel fifths
 - After a long time in your own code, going back to autopilot may play up to a bar of another section first
+
+## Changed after your feedback
+
+- Smoother changes: old music fades and darkens over its last bars, the new one opens up; bridged changes glide in tempo
+- Reset button next to Pause (key 0): sliders, layers and drums back to normal, noise mix back to the chosen scene
+- Ambience loops stop completely at 0 % "All ambience" (music and timer keep running)
+- Start timer button sits under the number fields
+- Beat pad: clearing it no longer silences the drums
+- 45-minute hidden-tab test: never silent, no stalls, memory flat
 
 ## Good to know
 

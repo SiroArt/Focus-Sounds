@@ -29,6 +29,7 @@ button[data-key]::after { content: attr(data-key); margin-left: 8px; color: var(
 .nowtop h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
 .sub { margin: 0; color: var(--muted); min-height: 1.4em; }
 .play { min-width: 112px; padding: 10px; }
+.reset { padding: 10px; }
 .bars { display: flex; gap: 2px; height: 3px; margin-top: 10px; }
 .bars i { flex: 1; background: var(--line); }
 .bars i.on { background: var(--strong); }
@@ -55,6 +56,7 @@ details[open] summary { margin-bottom: 10px; }
 .cell[data-v='x'] { background: var(--strong); }
 .cell[data-v='o'] { background: var(--on); }
 textarea { width: 100%; margin-top: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 8px; font: 12px/1.45 ui-monospace, monospace; }
+.under { margin-top: 8px; }
 .clock { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .favs { list-style: none; margin: 0; padding: 0; }
 .favs li { display: flex; justify-content: space-between; gap: 8px; }

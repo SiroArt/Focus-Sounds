@@ -63,6 +63,7 @@ export function createTimer() {
     h('h3', {}, 'Focus timer'),
     display,
     label,
-    h('div.row', {}, h('label', {}, 'Focus ', focusMin), h('label', {}, 'Break ', breakMin), button),
+    h('div.row', {}, h('label', {}, 'Focus ', focusMin), h('label', {}, 'Break ', breakMin)),
+    h('div.row.under', {}, button),
   );
 }

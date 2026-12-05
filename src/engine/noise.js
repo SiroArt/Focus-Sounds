@@ -240,6 +240,7 @@ export class Ambience {
   setMaster(v) {
     this.masterLevel = v;
     this.master?.gain.setTargetAtTime(v ** 2 * 1.4, this.getContext().currentTime, 0.05);
+    if (this.running) Object.keys(this.levels).forEach((id) => this.#apply(id));
   }
 
   setLevel(id, v) {
@@ -249,7 +250,8 @@ export class Ambience {
 
   #apply(id) {
     const ctx = this.getContext();
-    const v = this.levels[id] ?? 0;
+    // at master 0 nothing may keep running, not even silently
+    const v = this.masterLevel > 0 ? (this.levels[id] ?? 0) : 0;
     let node = this.active.get(id);
     if (v > 0 && !node) {
       const sound = SOUNDS.find((s) => s.id === id);

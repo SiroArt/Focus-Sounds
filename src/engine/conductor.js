@@ -26,6 +26,8 @@ export function matchTempo(bpm, genre) {
   return null;
 }
 
+const BLEND_BARS = 2;
+
 export class Conductor {
   constructor(genres) {
     this.genres = genres;
@@ -77,7 +79,7 @@ export class Conductor {
         // keep the pulse (same, double or half tempo) when the new style allows it
         const matched = matchTempo(p.bpm, this.byId[genreId]);
         if (matched) opts.bpm = matched;
-        else bridge = !forcedGenreId; // a click should take effect at once
+        else bridge = true;
       }
       // gentle energy wave over time
       opts.energy = Math.min(1, Math.max(0, s.energy + this.rng.range(-0.15, 0.15)));
@@ -88,7 +90,7 @@ export class Conductor {
     const piece = createPiece(genre, seed, opts);
     if (bridge) {
       // two bars of the new key's chords alone, so the tempo change has no beat to clash with
-      this.push({ piece, length: 2, streak: 1, bridge: true });
+      this.push({ piece, length: 2, streak: 1, bridge: true, fromCps: prev.piece.cps });
       prev = this.sections[this.sections.length - 1];
     }
     const start = prev ? prev.start + prev.length : 0;
@@ -112,10 +114,10 @@ export class Conductor {
     );
   }
 
-  push({ piece, length, streak, bridge = false }) {
+  push({ piece, length, streak, bridge = false, fromCps }) {
     const prev = this.sections[this.sections.length - 1];
     const start = prev ? prev.start + prev.length : 0;
-    this.sections.push({ start, length, piece, streak, bridge, first: !prev, patterns: new Map() });
+    this.sections.push({ start, length, piece, streak, bridge, fromCps, first: !prev, patterns: new Map() });
     // hours of listening must not pile up memory
     if (this.sections.length > 24) this.sections.shift();
     if (this.sections.length > 4) this.sections[this.sections.length - 5].patterns.clear();
@@ -168,6 +170,29 @@ export class Conductor {
     return section.patterns.get(key);
   }
 
+  /**
+   * Smooth joins, like a DJ mix: a section gets softer and darker over its last two bars, and the
+   * next one opens up over its first two. A bridge also glides from the old tempo to the new one.
+   */
+  blend(section, hap) {
+    const at = Number((hap.whole ?? hap.part).begin.valueOf()) - section.start;
+    if (section.bridge) {
+      if (!section.fromCps) return hap;
+      const x = (Math.floor(at) + 1) / (section.length + 1);
+      const cps = section.fromCps * (section.piece.cps / section.fromCps) ** x;
+      return hap.withValue((v) => ({ ...v, cps: cps * this.settings.tempo }));
+    }
+    // 0 = right at the join, 1 = fully inside the section
+    const x = Math.max(0, Math.min(1, section.first ? 1 : at / BLEND_BARS, (section.length - at) / BLEND_BARS));
+    if (x >= 1) return hap;
+    const cutoff = 700 * 16 ** x; // 700 Hz at the join, opening to about 11 kHz
+    return hap.withValue((v) => ({
+      ...v,
+      postgain: (v.postgain ?? 1) * (0.7 + 0.3 * x),
+      cutoff: Math.min(v.cutoff ?? cutoff, cutoff),
+    }));
+  }
+
   /** The endless Strudel pattern. */
   pattern() {
     return new strudel.Pattern((state) => {
@@ -177,7 +202,7 @@ export class Conductor {
         const section = this.sectionAt(cycle);
         const local = cycle - section.start;
         const pat = this.patternFor(section, local).late(section.start);
-        haps.push(...pat.query(state.setSpan(span)));
+        haps.push(...pat.query(state.setSpan(span)).map((hap) => this.blend(section, hap)));
       }
       return haps;
     });

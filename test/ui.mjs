@@ -167,6 +167,45 @@ await domClick('Load current piece');
 const cps = Number((await page.$eval('textarea', (t) => t.value)).match(/setcps\(([\d.]+)\)/)[1]);
 check(Math.abs(cps * 240 - bpm * 1.25) < 2 || Math.abs(cps * 180 - bpm * 1.25) < 2, `loaded code keeps the tempo setting (${cps} cps, ${bpm} bpm)`);
 
+// "All ambience" at 0 must stop the loops, not just silence them
+const stopped = await page.evaluate(async () => {
+  const { ambience } = window.__app;
+  ambience.start(); // independent of whatever the earlier steps left playing
+  ambience.setMaster(0.7); // earlier steps may have left it at 0
+  const was = ambience.masterLevel;
+  ambience.setLevel('rain', 0.5);
+  await new Promise((r) => setTimeout(r, 1500));
+  const running = ambience.active.size;
+  ambience.setMaster(0);
+  const atZero = ambience.active.size;
+  ambience.setMaster(was);
+  await new Promise((r) => setTimeout(r, 500));
+  return { running, atZero, back: ambience.active.size };
+});
+check(stopped.running > 0 && stopped.atZero === 0 && stopped.back === stopped.running, `ambience loops stop at 0: ${JSON.stringify(stopped)}`);
+
+// beat pad: its drums replace the style's, and clearing it brings the style's back
+const padState = () => page.evaluate(() => ({ on: window.__app.state.padOn, override: !!window.__app.conductor.drumOverride }));
+const pressButton = (text) => page.evaluate((t) => [...document.querySelectorAll('button')].find((b) => b.textContent === t).click(), text);
+await pressButton('Random beat');
+const used = await padState();
+await pressButton('Clear');
+const cleared = await padState();
+check(used.on && used.override && !cleared.on && !cleared.override, 'clearing the beat pad gives the drums back');
+await page.evaluate(() => document.querySelector('.cell').click());
+await page.evaluate(() => (document.querySelector('.cell').click(), document.querySelector('.cell').click()));
+const emptied = await padState();
+check(!emptied.on && !emptied.override, 'switching every step off does not silence the drums');
+
+// reset button
+await page.evaluate(() => {
+  const input = document.querySelector('input[aria-label="Tempo"]');
+  input.value = 1.25;
+  input.dispatchEvent(new Event('input'));
+});
+await click('Reset');
+check(await page.evaluate(() => window.__app.state.tempo === 1 && window.__app.state.musicVolume === 0.65), 'reset puts sliders back');
+
 // worst case for masking: every ambience slider at the top, music on
 const loud = await page.evaluate(async () => {
   const { ambience, player } = window.__app;
