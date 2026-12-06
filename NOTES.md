@@ -69,3 +69,9 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 - Strudel is AGPL-3.0: if you publish the site, publish the source too.
 - Develop: `npm run dev`, `npm run build`, `npm test`. See `README.md` and `src/genres/CONTRACT.md`.
 - Local git only, nothing pushed.
+
+## Medley selection
+
+- Each group heading has a tick box for the whole group (half-ticked if only some styles are on)
+- Turning Medley on picks a default from the current style: its group and the groups next to it. "Similar to current style" resets to that. Once you tick anything yourself, the choice is kept
+- Styles played in the last eight sections wait their turn, so every ticked style comes up

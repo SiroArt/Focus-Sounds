@@ -15,7 +15,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 syst
 header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
 header p { margin: 2px 0 12px; color: var(--muted); }
 h3 { margin: 0 0 8px; font-size: 0.95rem; font-weight: 600; }
-h4 { margin: 10px 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+h4 { display: flex; gap: 6px; align-items: center; margin: 10px 0 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 4px 10px; cursor: pointer; }
 button:hover { border-color: var(--strong); }
 button.active { background: var(--on); border-color: var(--strong); }

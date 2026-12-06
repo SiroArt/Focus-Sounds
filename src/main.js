@@ -3,6 +3,7 @@ import './test-hooks.js';
 import { h } from './ui/dom.js';
 import { load, save } from './ui/store.js';
 import { GENRES } from './genres/index.js';
+import { GROUPS } from './genres/groups.js';
 import { Conductor } from './engine/conductor.js';
 import { Ambience, SOUNDS } from './engine/noise.js';
 import { generateInWorker } from './engine/noise-client.js';
@@ -31,6 +32,7 @@ const state = load({
   genreId: 'lofi',
   medley: false,
   medleyGenres: ids,
+  medleyCustom: false,
   energy: 0.45,
   tempo: 1,
   softness: 0.3,
@@ -131,13 +133,47 @@ function jump(opts = {}) {
 
 function chooseGenre(id) {
   state.genreId = conductor.settings.genreId = id;
-  if (state.medley && !state.medleyGenres.includes(id)) toggleMedleyGenre(id);
+  if (state.medley && !state.medleyCustom) setMedleyGenres(presetFor(id));
+  else if (state.medley && !state.medleyGenres.includes(id)) toggleMedleyGenre(id);
   persist();
   jump({ genreId: id });
 }
 
+// Sensible default for the medley: the current style's group and its neighbours in the group order.
+function presetFor(id) {
+  const g = GENRES.find((x) => x.id === id)?.group;
+  const at = GROUPS.indexOf(g);
+  return ids.filter((x) => Math.abs(GROUPS.indexOf(GENRES.find((y) => y.id === x).group) - at) <= 1);
+}
+
+function setMedleyGenres(list) {
+  const set = new Set(list);
+  if (!set.size) return;
+  state.medleyGenres = conductor.settings.medleyGenres = ids.filter((x) => set.has(x));
+}
+
+function usePreset() {
+  state.medleyCustom = false;
+  setMedleyGenres(presetFor(state.genreId));
+  persist();
+  render();
+}
+
+function toggleGroup(group) {
+  const members = GENRES.filter((g) => g.group === group).map((g) => g.id);
+  const all = members.every((id) => state.medleyGenres.includes(id));
+  const set = new Set(state.medleyGenres);
+  for (const id of members) all ? set.delete(id) : set.add(id);
+  if (!set.size) return;
+  state.medleyCustom = true;
+  setMedleyGenres([...set]);
+  persist();
+  render();
+}
+
 function setMedley(on) {
   state.medley = conductor.settings.medley = on;
+  if (on && !state.medleyCustom) setMedleyGenres(presetFor(state.genreId));
   conductor.invalidate();
   persist();
   render();
@@ -148,6 +184,7 @@ function toggleMedleyGenre(id) {
   if (set.has(id)) set.delete(id);
   else set.add(id);
   if (!set.size) set.add(id);
+  state.medleyCustom = true;
   state.medleyGenres = conductor.settings.medleyGenres = ids.filter((x) => set.has(x));
   persist();
   render();
@@ -380,11 +417,17 @@ function build() {
   );
 
   ui.genres = {};
+  ui.groups = {};
   const genreList = byGroup(GENRES).map(([group, list]) =>
     h(
       'div.group',
       {},
-      h('h4', {}, group),
+      h(
+        'h4',
+        {},
+        (ui.groups[group] = h('input', { type: 'checkbox', title: 'Include the whole group in the medley', onchange: () => toggleGroup(group) })),
+        group,
+      ),
       h(
         'div.cards',
         {},
@@ -528,7 +571,7 @@ function build() {
       h(
         'div.left',
         {},
-        h('section.panel', {}, h('h3', {}, 'Music'), h('p.muted', {}, 'With Medley on, the tick boxes choose which styles it uses.'), genreList),
+        h('section.panel', {}, h('h3', {}, 'Music'), h('p.muted', {}, 'With Medley on, the tick boxes choose which styles it uses; a group box ticks all of its styles.'), (ui.preset = h('button', { onclick: usePreset, title: "The current style's group and the groups next to it" }, 'Similar to current style')), genreList),
       ),
       h(
         'div.right',
@@ -597,6 +640,13 @@ function render() {
     include.checked = state.medleyGenres.includes(id);
     include.hidden = !state.medley;
   }
+  for (const [group, box] of Object.entries(ui.groups)) {
+    const on = GENRES.filter((g) => g.group === group).map((g) => state.medleyGenres.includes(g.id));
+    box.checked = on.every(Boolean);
+    box.indeterminate = !box.checked && on.some(Boolean);
+    box.hidden = !state.medley;
+  }
+  ui.preset.hidden = !state.medley;
   for (const [id] of PAD_ROWS) {
     ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
   }

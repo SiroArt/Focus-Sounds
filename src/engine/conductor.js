@@ -113,7 +113,9 @@ export class Conductor {
       ids.map((id) => {
         const g = this.byId[id];
         const distance = Math.abs(GROUPS.indexOf(g.group) - here);
-        return [id, (matchTempo(piece.bpm, g) ? 8 : 1) / (1 + distance)];
+        // styles heard recently wait their turn, so the whole selection gets played
+        const recent = this.sections.slice(-8).filter((x) => !x.bridge && x.piece.genreId === id).length;
+        return [id, (matchTempo(piece.bpm, g) ? 8 : 1) / (1 + distance) / (1 + 6 * recent)];
       }),
     );
   }
