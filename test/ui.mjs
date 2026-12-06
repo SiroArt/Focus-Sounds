@@ -32,7 +32,7 @@ page.on('request', (r) => {
 await page.goto(url);
 await page.waitForFunction('window.__app');
 check(
-  await page.$eval('footer a[href="https://github.com/SiroArt/Focus-Music"]', (a) => a.textContent === 'Source code on GitHub'),
+  await page.$eval('footer a[href="https://github.com/SiroArt/Focus-Sounds"]', (a) => a.textContent === 'Source code on GitHub'),
   'footer links to the source repository',
 );
 await mkdir(out, { recursive: true });

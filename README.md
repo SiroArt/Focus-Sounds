@@ -1,6 +1,6 @@
 # Focus Sounds
 
-**[Open Focus Sounds](https://siroart.github.io/Focus-Music/)** · [Source code](https://github.com/SiroArt/Focus-Music)
+**[Open Focus Sounds](https://siroart.github.io/Focus-Sounds/)** · [Source code](https://github.com/SiroArt/Focus-Sounds)
 
 Static website that makes noise, nature sounds and endless music **on your computer**, to cover
 colleagues' calls while you work. No streams, no audio files, no requests to other sites.
@@ -38,7 +38,7 @@ spectrogram per genre to `test/out/`.
 
 ## Website deployment
 
-[GitHub Pages](https://siroart.github.io/Focus-Music/) serves the website for free. The workflow in
+[GitHub Pages](https://siroart.github.io/Focus-Sounds/) serves the website for free. The workflow in
 `.github/workflows/pages.yml` builds `dist/` and publishes it whenever `main` changes. To deploy a
 change, commit it and run `git push origin main`. No build output or hosting credentials need to be
 committed; GitHub Actions handles both. The repository's **Settings → Pages** source is **GitHub Actions**.
