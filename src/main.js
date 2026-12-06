@@ -597,8 +597,13 @@ function build() {
     h(
       'footer',
       {},
-      'Press H for all keyboard controls. ',
-      'Built with Strudel (AGPL-3.0).',
+      'Press H for all keyboard controls. Built with ',
+      h('a', { href: 'https://strudel.cc/' }, 'Strudel'),
+      '. ',
+      h('a', { href: 'https://github.com/SiroArt/Focus-Music' }, 'Source code on GitHub'),
+      ' · ',
+      h('a', { href: 'https://github.com/SiroArt/Focus-Music/blob/main/LICENSE' }, 'AGPL-3.0-or-later'),
+      '.',
     ),
   );
 }

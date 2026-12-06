@@ -46,6 +46,7 @@ main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap:
 .card { text-align: left; padding-right: 26px; }
 .cardwrap input { position: absolute; top: 7px; right: 6px; }
 .muted, .status, footer { color: var(--muted); font-size: 0.85rem; }
+footer a { color: inherit; }
 .status { margin: 6px 0 0; min-height: 1.2em; }
 summary { cursor: pointer; font-weight: 600; }
 details[open] summary { margin-bottom: 10px; }

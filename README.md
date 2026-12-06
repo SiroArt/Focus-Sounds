@@ -1,7 +1,10 @@
 # Focus Sounds
 
+**[Open Focus Sounds](https://siroart.github.io/Focus-Music/)** · [Source code](https://github.com/SiroArt/Focus-Music)
+
 Static website that makes noise, nature sounds and endless music **on your computer**, to cover
 colleagues' calls while you work. No streams, no audio files, no requests to other sites.
+Built with HTML, CSS, JavaScript, Web Audio and [Strudel](https://strudel.cc/).
 
 ## Use it
 
@@ -33,9 +36,23 @@ spectrogram per genre to `test/out/`.
 - `src/genres/` one file per family; `CONTRACT.md` says how to add one
 - `src/ui/`, `src/main.js` interface
 
+## Website deployment
+
+[GitHub Pages](https://siroart.github.io/Focus-Music/) serves the website for free. The workflow in
+`.github/workflows/pages.yml` builds `dist/` and publishes it whenever `main` changes. To deploy a
+change, commit it and run `git push origin main`. No build output or hosting credentials need to be
+committed; GitHub Actions handles both. The repository's **Settings → Pages** source is **GitHub Actions**.
+
 ## Licence
 
-Built on [Strudel](https://strudel.cc) (AGPL-3.0-or-later), so this project is AGPL-3.0-or-later.
-If you publish the site, publish its source too and link it from the page.
+Built on [Strudel](https://strudel.cc/) ([source and licence](https://codeberg.org/uzu/strudel)),
+which is free/open-source software under **AGPL-3.0-or-later**. This project is therefore also
+licensed under **AGPL-3.0-or-later**; the complete licence is in [LICENSE](LICENSE).
+
+The published site links to this repository, making the corresponding source available to its users.
+When distributing modified versions, retain the licence and copyright notices, state the changes and
+their dates, and provide the modified source under the same licence. See the
+[Strudel integration guidance](https://strudel.cc/technical-manual/project-start/) and the licence
+for the exact terms.
 
 All music is generated; the game-style genres imitate a style, not any existing tune.
