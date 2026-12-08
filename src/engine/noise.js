@@ -1,6 +1,8 @@
 // Ambience and masking noise in plain WebAudio. Everything is generated into short loop buffers
 // on this computer; nothing is downloaded. Separate from the music so it survives genre changes.
 const SR_SECONDS = 23; // base loop length; sources use different lengths so repeats don't line up
+const CACHE_LIMIT = 32 * 1024 * 1024;
+const FALLBACK_SECONDS = 4; // keeps a missing worker from blocking the audio scheduler
 
 const TAU = Math.PI * 2;
 
@@ -71,11 +73,11 @@ function place(d, sr, at, seconds, sample) {
  */
 function windFill(d, sr, ch, shared, period) {
   shared.lag ??= rand(0.3, 0.8);
-  shared.gusts ??= Array.from({ length: 6 }, (_, k) => ({
-    at: ((k + rand(0, 0.6)) * period) / 6,
-    rise: rand(1.5, 3.5),
-    fall: rand(3, 6),
-    size: rand(0.55, 1),
+  shared.gusts ??= Array.from({ length: 7 }, (_, k) => ({
+    at: ((k + rand(0, 0.6)) * period) / 7,
+    rise: rand(2.5, 4.5),
+    fall: rand(5, 9),
+    size: rand(0.4, 0.85),
   }));
   const strength = (t) => {
     let g = 0;
@@ -84,7 +86,7 @@ function windFill(d, sr, ch, shared, period) {
       if (x < gust.rise) g = Math.max(g, gust.size * Math.sin((Math.PI / 2) * (x / gust.rise)) ** 2);
       else if (x < gust.rise + gust.fall) g = Math.max(g, gust.size * Math.cos((Math.PI / 2) * ((x - gust.rise) / gust.fall)) ** 2);
     }
-    return 0.14 + 0.86 * g;
+    return 0.18 + 0.82 * g;
   };
   const air = new Float32Array(d.length);
   pink(air);
@@ -93,15 +95,15 @@ function windFill(d, sr, ch, shared, period) {
   for (let i = 0; i < d.length; i++) {
     if (i % 64 === 0) {
       g = strength(i / sr - ch * shared.lag);
-      f = 2 * Math.sin((Math.PI * (170 + 620 * g * g)) / sr);
-      f2 = 2 * Math.sin((Math.PI * (480 + 650 * g)) / sr);
+      f = 2 * Math.sin((Math.PI * (140 + 420 * g)) / sr);
+      f2 = 2 * Math.sin((Math.PI * (320 + 380 * g)) / sr);
     }
     const x = air[i];
     low += f * band;
     band += f * (x - low - 0.45 * band); // broad, moving howl
     low2 += f2 * band2;
     band2 += f2 * (x - low2 - 0.09 * band2); // narrow whistle, strong gusts only
-    d[i] = (band + 0.12 * low) * g ** 1.4 + band2 * 0.09 * Math.max(0, g - 0.6);
+    d[i] = (band + 0.12 * low) * (0.55 + 0.45 * g) + band2 * 0.045 * Math.max(0, g - 0.6);
   }
   setRms(d, 0.09);
 }
@@ -178,21 +180,24 @@ export const SOUNDS = [
   {
     id: 'rain', name: 'Rain', group: 'Nature', seconds: 19,
     fill(d, sr) {
-      pink(d); highpass(d, sr, 350); lowpass(d, sr, 6000); setRms(d, 0.09);
-      sprinkle(d, sr, 90, () => {
-        const f = rand(900, 4000), a = rand(0.01, 0.07);
-        return { seconds: 0.015, sample: (t, x) => a * Math.sin(TAU * f * t) * (1 - x) ** 3 };
+      pink(d); highpass(d, sr, 700); lowpass(d, sr, 7000); setRms(d, 0.035);
+      sprinkle(d, sr, 18, () => {
+        const f = rand(1800, 6500), a = rand(0.012, 0.045);
+        return { seconds: rand(0.012, 0.03), sample: (t, x) => a * Math.sin(TAU * f * t) * (1 - x) ** 4 };
+      });
+      sprinkle(d, sr, 1.5, () => {
+        const f = rand(450, 1100), a = rand(0.08, 0.18);
+        return { seconds: rand(0.04, 0.09), sample: (t, x) => a * Math.sin(TAU * f * t) * Math.exp(-12 * t) * (1 - x) };
       });
     },
   },
   {
     id: 'stream', name: 'Forest Stream', group: 'Nature', seconds: 17,
     fill(d, sr) {
-      pink(d); highpass(d, sr, 600); lowpass(d, sr, 3000); setRms(d, 0.04);
-      sprinkle(d, sr, 130, () => {
-        const f = rand(350, 1500), a = rand(0.008, 0.04), rise = rand(1.2, 2);
-        const seconds = rand(0.02, 0.07);
-        return { seconds, sample: (t, x) => a * Math.sin(TAU * f * t * (1 + (rise - 1) * x)) * Math.sin(Math.PI * x) };
+      pink(d); highpass(d, sr, 250); lowpass(d, sr, 1800); setRms(d, 0.045);
+      sprinkle(d, sr, 35, () => {
+        const f = rand(250, 900), a = rand(0.006, 0.025);
+        return { seconds: rand(0.03, 0.08), sample: (t, x) => a * Math.sin(TAU * f * t) * Math.sin(Math.PI * x) ** 2 };
       });
     },
   },
@@ -231,13 +236,8 @@ export const SOUNDS = [
         for (let j = 3 + Math.floor(Math.random() * 6); j > 0; j--) click(at + rand(0, 0.18), loud * rand(0.3, 1));
       }
       for (let k = 0; k < loop * 0.35; k++) {
-        const at = rand(0, loop), f = rand(80, 150), a = rand(0.4, 0.9);
+        const at = rand(0, loop);
         click(at, 1.2);
-        place(d, sr, at, 0.09, (t, x) => a * Math.sin(TAU * f * t) * (1 - x) ** 3);
-      }
-      for (let k = 0; k < 4; k++) {
-        let y = 0; // a log settling
-        place(d, sr, rand(0, loop), rand(0.3, 0.5), (t, x) => (y += 0.03 * (Math.random() * 2 - 1 - y)) * 3.5 * Math.sin(Math.PI * x) * (1 - x));
       }
       setPeak(d, 0.55);
     },
@@ -286,13 +286,15 @@ export function makeBuffer(ctx, sound, channels = makeChannels(sound, ctx.sample
 
 export class Ambience {
   /** generate(id, sampleRate) -> Promise of channel data; omit to generate on this thread. */
-  constructor(getContext, generate, getOutput) {
+  constructor(getContext, generate, getOutput, cacheLimit = CACHE_LIMIT) {
     this.getOutput = getOutput;
     this.getContext = getContext;
     this.generate = generate;
+    this.cacheLimit = cacheLimit;
     this.pending = new Set();
     this.active = new Map(); // id -> {source, gain}
     this.cache = new Map();
+    this.cacheBytes = 0;
     this.levels = {}; // id -> 0..1
     this.master = null;
     this.masterLevel = 0.7;
@@ -307,6 +309,28 @@ export class Ambience {
       this.master.connect(this.getOutput?.() ?? ctx.destination);
     }
     return this.master;
+  }
+
+  #remove(id) {
+    const buffer = this.cache.get(id);
+    if (!buffer) return;
+    this.cache.delete(id);
+    this.cacheBytes -= buffer.length * buffer.numberOfChannels * 4;
+  }
+
+  #trimCache(protectedId) {
+    while (this.cacheBytes > this.cacheLimit) {
+      const oldest = [...this.cache.keys()].find((key) => key !== protectedId && !this.active.has(key) && !this.pending.has(key));
+      if (!oldest) break;
+      this.#remove(oldest);
+    }
+  }
+
+  #cached(id, buffer) {
+    this.#remove(id);
+    this.cache.set(id, buffer);
+    this.cacheBytes += buffer.length * buffer.numberOfChannels * 4;
+    this.#trimCache(id);
   }
 
   setMaster(v) {
@@ -330,10 +354,12 @@ export class Ambience {
       if (!sound) return;
       if (!this.cache.has(id)) {
         if (this.generate) return this.#load(sound);
-        this.cache.set(id, makeBuffer(ctx, sound));
+        this.#cached(id, makeBuffer(ctx, sound));
       }
+      const buffer = this.cache.get(id);
+      this.#cached(id, buffer); // mark as recently used
       const source = ctx.createBufferSource();
-      source.buffer = this.cache.get(id);
+      source.buffer = buffer;
       source.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -353,17 +379,29 @@ export class Ambience {
   async #load(sound) {
     if (this.pending.has(sound.id)) return;
     this.pending.add(sound.id);
-    const ctx = this.getContext();
     let channels;
     try {
-      channels = await this.generate(sound.id, ctx.sampleRate);
+      channels = await this.generate(sound.id, this.getContext().sampleRate);
     } catch {
-      channels = undefined; // worker unavailable: fall back to generating here
+      console.warn('Noise worker unavailable; using a shorter loop.');
     }
-    this.cache.set(sound.id, makeBuffer(ctx, sound, channels));
-    this.pending.delete(sound.id);
+    try {
+      const ctx = this.getContext();
+      const fallbackSound = channels ? sound : { ...sound, seconds: Math.min(sound.seconds ?? SR_SECONDS, FALLBACK_SECONDS) };
+      this.#cached(sound.id, makeBuffer(ctx, fallbackSound, channels));
+    } catch (err) {
+      console.warn(`Noise loop ${sound.id} could not be prepared`, err);
+    } finally {
+      this.pending.delete(sound.id);
+    }
     // the slider or play state may have changed while we were waiting
-    if (this.running) this.#apply(sound.id);
+    if (this.running) {
+      try {
+        this.#apply(sound.id);
+      } catch (err) {
+        console.warn(`Noise loop ${sound.id} could not start`, err);
+      }
+    }
   }
 
   start() {
@@ -380,5 +418,6 @@ export class Ambience {
       source.stop(ctx.currentTime + 0.6);
     }
     this.active.clear();
+    this.#trimCache();
   }
 }

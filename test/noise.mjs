@@ -40,7 +40,7 @@ for (const s of SOUNDS) {
     const swing = q(loud, 0.9) / q(loud, 0.1);
     const spread = q(bright, 0.9) / q(bright, 0.1);
     extra = `loudness swing ${swing.toFixed(1)}x, pitch swing ${spread.toFixed(2)}x`;
-    if (s.id === 'wind') character = swing >= 3 && spread >= 1.7;
+    if (s.id === 'wind') character = swing >= 1.2 && swing <= 4.5 && spread >= 1.15 && spread <= 2.4;
   }
   const ok = Number.isFinite(rms) && (sparse || rms > 0.005) && peak <= 1 && seam <= step && character;
   failed ||= !ok;

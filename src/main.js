@@ -1,5 +1,4 @@
 import './ui/style.css';
-import './test-hooks.js';
 import { h } from './ui/dom.js';
 import { load, save } from './ui/store.js';
 import { GENRES } from './genres/index.js';
@@ -13,6 +12,8 @@ import { NAMES } from './engine/theory.js';
 import { randomSeed } from './engine/rng.js';
 import * as player from './engine/player.js';
 import { createTimer } from './ui/timer.js';
+
+if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS === 'true') await import('./test-hooks.js');
 
 const PAD_ROWS = [
   ['kick', 'Kick'],
@@ -61,6 +62,8 @@ Object.assign(conductor.settings, {
 });
 player.setSoftness(state.softness);
 conductor.reset(randomSeed());
+conductor.onPattern = (pattern, piece) => player.preparePattern(pattern, piece.bars).catch((err) => console.warn('Audio preparation failed', err));
+conductor.prewarm(conductor.sections[0]);
 
 const ambience = new Ambience(player.audioContext, generateInWorker, player.outputBus);
 ambience.masterLevel = state.ambienceVolume;
@@ -73,7 +76,18 @@ let pausedByTimer = false;
 let customCode = ''; // last code that ran, so resume never picks up half-typed edits
 let queued = null; // section the user asked for that has not started yet
 let shownSection = conductor.sections[0];
-const persist = () => save(state);
+let shownBars = -1;
+let shownBar = -2;
+let persistTimer;
+const persist = () => {
+  clearTimeout(persistTimer);
+  save(state);
+};
+const persistSoon = () => {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(persist, 250);
+};
+window.addEventListener('pagehide', persist);
 
 // ---------- transport ----------
 async function startMusic() {
@@ -81,7 +95,10 @@ async function startMusic() {
   if (custom) return runCode(customCode);
   queued = null;
   conductor.restart(shownSection);
+  conductor.preparePatterns();
+  conductor.prewarm(conductor.sections[0]);
   await player.play(conductor.pattern());
+  if (!state.musicOn) player.stop();
 }
 
 async function setPlaying(on) {
@@ -94,6 +111,8 @@ async function setPlaying(on) {
       player.setMusicVolume(state.musicVolume);
       ambience.start();
       await startMusic();
+      conductor.preparePatterns();
+      conductor.prewarm(shownSection);
     } else {
       // paused before the requested change reached its bar line: resume with the new choice
       if (queued && player.currentCycle() < queued.start) shownSection = queued;
@@ -128,6 +147,7 @@ function jump(opts = {}) {
     shownSection = conductor.sections[0];
     if (playing) startMusic();
   }
+  conductor.prewarm(conductor.sections[conductor.sections.length - 1]);
   render();
 }
 
@@ -175,6 +195,7 @@ function setMedley(on) {
   state.medley = conductor.settings.medley = on;
   if (on && !state.medleyCustom) setMedleyGenres(presetFor(state.genreId));
   conductor.invalidate();
+  conductor.prewarm(shownSection);
   persist();
   render();
 }
@@ -236,6 +257,7 @@ function resetSliders() {
   state.padOn = false;
   applyPad();
   conductor.retune();
+  conductor.prewarm(shownSection);
   if (playing) player.setMusicVolume(state.musicVolume);
   syncSliders();
   persist();
@@ -275,6 +297,7 @@ function applyPad() {
   if (!code) state.padOn = false;
   conductor.drumOverride = state.padOn ? code : null;
   conductor.invalidate();
+  conductor.prewarm(shownSection);
   persist();
 }
 function cyclePad(row, step) {
@@ -379,21 +402,23 @@ function build() {
   ui.musicVol = slider('Music volume', state.musicVolume, (v) => {
     state.musicVolume = v;
     if (playing) player.setMusicVolume(v);
-    persist();
+    persistSoon();
   });
   let retuneTimer;
   ui.energy = slider('Energy', state.energy, (v) => {
     state.energy = conductor.settings.energy = v;
     clearTimeout(retuneTimer);
-    retuneTimer = setTimeout(() => (conductor.retune(), persist(), render()), 150);
+    retuneTimer = setTimeout(() => (conductor.retune(), conductor.prewarm(shownSection), persist(), render()), 150);
   });
+  let tempoTimer;
   ui.tempo = slider(
     'Tempo',
     state.tempo,
     (v) => {
       state.tempo = conductor.settings.tempo = v;
-      conductor.invalidate();
-      persist();
+      clearTimeout(tempoTimer);
+      tempoTimer = setTimeout(() => (conductor.invalidate(), conductor.prewarm(shownSection)), 150);
+      persistSoon();
     },
     { min: 0.75, max: 1.25 },
   );
@@ -401,7 +426,7 @@ function build() {
   ui.softness = slider('Softness', state.softness, (v) => {
     state.softness = conductor.settings.softness = v;
     player.setSoftness(v);
-    persist();
+    persistSoon();
   });
   ui.softness.title = 'Takes the edge off high notes';
 
@@ -451,7 +476,7 @@ function build() {
         const el = slider(s.name, state.ambience[s.id] ?? 0, (v) => {
           state.ambience[s.id] = v;
           ambience.setLevel(s.id, v);
-          persist();
+          persistSoon();
         });
         if (s.hint) el.title = s.hint;
         ui.sounds[s.id] = el;
@@ -462,7 +487,7 @@ function build() {
   ui.ambVol = slider('All ambience', state.ambienceVolume, (v) => {
     state.ambienceVolume = v;
     ambience.setMaster(v); // also while paused
-    persist();
+    persistSoon();
   });
 
   ui.favs = h('ul.favs', {});
@@ -620,16 +645,34 @@ function syncSliders() {
 /** The section the user asked for, while the old one is still fading out. */
 const upcoming = () => (playing && !custom && queued && queued.start > player.currentCycle() ? queued : null);
 
+const setDisplayedText = (node, value) => {
+  if (node.textContent !== value) node.textContent = value;
+};
+
 function renderNow() {
   const p = shownSection.piece;
   const next = upcoming();
-  ui.title.textContent = custom ? 'Your own code' : state.musicOn ? p.genreName : 'Ambience only';
-  ui.sub.textContent = custom || !state.musicOn ? '' : `${NAMES[p.keyPc].toUpperCase()} ${p.mode} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next.piece.genreName}` : ''}`;
+  setDisplayedText(ui.title, custom ? 'Your own code' : state.musicOn ? p.genreName : 'Ambience only');
+  setDisplayedText(
+    ui.sub,
+    custom || !state.musicOn
+      ? ''
+      : `${NAMES[p.keyPc].toUpperCase()} ${p.mode} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next.piece.genreName}` : ''}`,
+  );
   const cycle = Math.floor(player.currentCycle());
   const local = playing && state.musicOn && !custom ? cycle - shownSection.start : -1;
   const count = custom || !state.musicOn ? 0 : p.bars;
-  if (ui.bars.childElementCount !== count) ui.bars.replaceChildren(...Array.from({ length: count }, () => h('i', {})));
-  [...ui.bars.children].forEach((el, i) => el.classList.toggle('on', local >= 0 && i === local % p.bars));
+  if (shownBars !== count) {
+    ui.bars.replaceChildren(...Array.from({ length: count }, () => h('i', {})));
+    shownBars = count;
+    shownBar = -2;
+  }
+  const active = local >= 0 ? local % p.bars : -1;
+  if (active !== shownBar) {
+    ui.bars.children[shownBar]?.classList.remove('on');
+    ui.bars.children[active]?.classList.add('on');
+    shownBar = active;
+  }
 }
 
 function render() {
@@ -686,6 +729,7 @@ function render() {
 // follow the conductor: update the display when a new section starts
 setInterval(() => {
   if (!playing || !player.isPlaying() || custom) return;
+  conductor.prepare(Math.floor(player.currentCycle()));
   const section = conductor.sectionAt(Math.floor(player.currentCycle()));
   if (section !== shownSection) {
     shownSection = section;

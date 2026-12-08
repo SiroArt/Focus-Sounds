@@ -9,9 +9,15 @@ const waiting = new Map();
 export function generateInWorker(id, sampleRate) {
   return new Promise((resolve, reject) => {
     if (!worker) {
-      worker = new NoiseWorker();
-      worker.onmessage = ({ data }) => (waiting.get(data.job)?.resolve(data.channels), waiting.delete(data.job));
-      worker.onerror = () => (waiting.forEach((w) => w.reject(new Error('noise worker failed'))), waiting.clear());
+      const w = new NoiseWorker();
+      worker = w;
+      w.onmessage = ({ data }) => (waiting.get(data.job)?.resolve(data.channels), waiting.delete(data.job));
+      w.onerror = () => {
+        waiting.forEach((job) => job.reject(new Error('noise worker failed')));
+        waiting.clear();
+        w.terminate();
+        if (worker === w) worker = undefined;
+      };
     }
     waiting.set(++jobs, { resolve, reject });
     worker.postMessage({ job: jobs, id, sampleRate });

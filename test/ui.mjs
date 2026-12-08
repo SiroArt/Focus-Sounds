@@ -74,6 +74,15 @@ await sleep(2500);
 check(await page.evaluate(() => window.__app.isPlaying()), 'scene starts playback');
 check((await peakOver(3000)) > 0.02, 'music is audible');
 check(await page.evaluate(() => window.__app.ambience.active.size === 2), 'two ambience loops running');
+check(await page.evaluate(() => { const s = window.__app.player.reverbCacheStats(); return s.entries > 0 && s.workerUsed; }), 'reverb impulse responses use the worker-backed cache');
+await page.evaluate(() => {
+  window.__longTasks = [];
+  try {
+    new PerformanceObserver((list) => window.__longTasks.push(...list.getEntries().map((entry) => entry.duration))).observe({ type: 'longtask', buffered: true });
+  } catch {}
+});
+await sleep(10000);
+check(await page.evaluate(() => window.__longTasks.every((duration) => duration < 200)), 'steady playback avoids long main-thread tasks');
 
 // background tab: bring another page to the front
 const other = await browser.newPage();

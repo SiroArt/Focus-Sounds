@@ -1,9 +1,13 @@
 // Glue between Strudel's scheduler, the master volume and offline rendering.
 import * as strudel from '@strudel/web';
+import { installReverbCache } from './reverb-cache.js';
 
 let repl = null;
 let master = null; // music volume (noise has its own path)
 let analyser = null;
+let reverbCache = null;
+let playGeneration = 0;
+const preparedPatterns = new WeakMap();
 
 // Timer that lives in a worker, so a hidden tab does not get its scheduler throttled.
 export function workerTimers() {
@@ -25,9 +29,12 @@ export async function initPlayer() {
     return;
   }
   const timers = workerTimers();
+  // This is a listening app, not an instrument: favor stable playback over low latency.
+  const context = new AudioContext({ latencyHint: 'playback' });
+  reverbCache = installReverbCache(context);
   // Hand Strudel a fresh context: left to itself, webaudioRepl() re-sets the context it just
   // created, and setAudioContext() closes the "previous" one, which is the same object.
-  repl = await strudel.initStrudel({ audioContext: new AudioContext(), setInterval: timers.setInterval, clearInterval: timers.clearInterval });
+  repl = await strudel.initStrudel({ audioContext: context, setInterval: timers.setInterval, clearInterval: timers.clearInterval });
   await strudel.getAudioContext().resume();
   await strudel.initAudio();
   const ctx = strudel.getAudioContext();
@@ -36,17 +43,22 @@ export async function initPlayer() {
   out.disconnect();
   master = new GainNode(ctx, { gain: 0 }); // fade up from silence, never down from full
   const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
-  analyser = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0.85 });
   shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 });
   lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }); // Q is in dB: no peak
   applySoftness();
   out.connect(shelf).connect(lowpass).connect(master).connect(limiter).connect(ctx.destination);
-  master.connect(analyser); // the analyser listens to the music alone
   bus = limiter;
 }
 
 export const audioContext = () => strudel.getAudioContext();
-export const getAnalyser = () => analyser;
+export const getAnalyser = () => {
+  if (!analyser && repl) {
+    analyser = new AnalyserNode(audioContext(), { fftSize: 2048, smoothingTimeConstant: 0.85 });
+    master.connect(analyser); // only tests/devtools need this ongoing FFT work
+  }
+  return analyser;
+};
+export const reverbCacheStats = () => reverbCache?.stats() ?? { entries: 0, bytes: 0 };
 let bus = null;
 /** Where everything audible should go: a limiter shared by music and ambience. */
 export const outputBus = () => bus ?? audioContext().destination;
@@ -71,13 +83,46 @@ export const setMusicVolume = (v) => {
   volume = v;
   applyVolume();
 };
+
+const optionalNumber = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+const preparingPatterns = new WeakMap();
+
+/** Generate the rooms used by a pattern before its notes reach the live scheduler. */
+export async function preparePattern(pattern, cycles = 1) {
+  if (!reverbCache || preparedPatterns.get(pattern) === reverbCache) return;
+  if (preparingPatterns.has(pattern)) return preparingPatterns.get(pattern);
+  const preparation = (async () => {
+    const rooms = new Map();
+    for (const hap of pattern.queryArc(0, cycles).filter((h) => h.hasOnset())) {
+      hap.ensureObjectValue();
+      const v = hap.value;
+      if (typeof v !== 'object' || !v.room || v.ir) continue;
+      const room = [optionalNumber(v.roomsize), optionalNumber(v.roomfade), optionalNumber(v.roomlp), optionalNumber(v.roomdim)];
+      rooms.set(JSON.stringify(room), room);
+    }
+    await Promise.all([...rooms.values()].map((room) => reverbCache.prepare(...room)));
+    preparedPatterns.set(pattern, reverbCache);
+  })();
+  preparingPatterns.set(pattern, preparation);
+  try {
+    await preparation;
+  } finally {
+    preparingPatterns.delete(pattern);
+  }
+}
+
 export const play = async (pattern) => {
+  const generation = ++playGeneration;
   muted = false;
   applyVolume();
+  await preparePattern(pattern);
+  // stop() or a newer play() may have happened while the rooms were prepared
+  if (generation !== playGeneration) return;
   await repl.scheduler.setPattern(pattern, true);
 };
 // muting too, so reverb and delay tails don't ring on after pause
 export const stop = () => {
+  playGeneration++;
   if (!repl) return;
   muted = true;
   applyVolume();

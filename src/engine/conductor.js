@@ -126,7 +126,12 @@ export class Conductor {
     this.sections.push({ start, length, piece, streak, bridge, fromCps, first: !prev, patterns: new Map() });
     // hours of listening must not pile up memory
     if (this.sections.length > 24) this.sections.shift();
-    if (this.sections.length > 4) this.sections[this.sections.length - 5].patterns.clear();
+    if (this.sections.length > 4) {
+      const old = this.sections[this.sections.length - 5];
+      old.patterns.clear();
+      old.prewarmed = false;
+      old.prewarmToken = (old.prewarmToken ?? 0) + 1;
+    }
   }
 
   sectionAt(cycle) {
@@ -174,6 +179,7 @@ export class Conductor {
       // chords alone are much quieter than a full arrangement: lift them so the bridge isn't a hole
       if (section.bridge) pattern = pattern.withValue((v) => ({ ...v, postgain: v.postgain * 2.5 }));
       section.patterns.set(key, pattern);
+      this.onPattern?.(pattern, section.piece);
     }
     return section.patterns.get(key);
   }
@@ -227,6 +233,45 @@ export class Conductor {
     });
   }
 
+  /** Compile arrangement variants a few at a time, before the scheduler needs them. */
+  prewarm(section) {
+    if (!section || section.prewarmed || section.prewarmScheduled) return;
+    section.prewarmScheduled = true;
+    let bar = 0;
+    const token = (section.prewarmToken ??= 0);
+    const step = () => {
+      if (!this.sections.includes(section) || section.prewarmToken !== token) {
+        section.prewarmScheduled = false;
+        return;
+      }
+      const started = performance.now();
+      do {
+        this.patternFor(section, bar++);
+      } while (bar < section.length && performance.now() - started < 4);
+      if (bar < section.length) {
+        if (globalThis.requestIdleCallback) requestIdleCallback(step, { timeout: 250 });
+        else setTimeout(step, 20);
+      } else {
+        section.prewarmScheduled = false;
+        section.prewarmed = true;
+      }
+    };
+    if (globalThis.requestIdleCallback) requestIdleCallback(step, { timeout: 250 });
+    else setTimeout(step, 20);
+  }
+
+  /** Keep the current section ready and create the next one before its boundary. */
+  prepare(cycle) {
+    const current = this.sectionAt(cycle);
+    this.prewarm(current);
+    if (cycle + 2 >= current.start + current.length) this.prewarm(this.sectionAt(current.start + current.length));
+  }
+
+  /** Re-run preparation for patterns compiled before the audio context existed. */
+  preparePatterns() {
+    for (const section of this.sections) for (const pattern of section.patterns.values()) this.onPattern?.(pattern, section.piece);
+  }
+
   /** Apply new settings: keep what already played, rebuild from the next bar. */
   replaceFrom(cycle, { seed, genreId, piece } = {}) {
     const at = Math.max(0, Math.ceil(cycle));
@@ -248,10 +293,24 @@ export class Conductor {
 
   /** The scheduler starts again at cycle 0: carry the section that was playing to the start. */
   restart(section = this.sections[this.sections.length - 1]) {
-    this.sections = [{ ...section, start: 0, first: true, patterns: new Map() }];
+    this.sections = [
+      {
+        ...section,
+        start: 0,
+        first: true,
+        patterns: new Map(),
+        prewarmed: false,
+        prewarmScheduled: false,
+        prewarmToken: (section.prewarmToken ?? 0) + 1,
+      },
+    ];
   }
 
   invalidate() {
-    for (const s of this.sections) s.patterns.clear();
+    for (const s of this.sections) {
+      s.patterns.clear();
+      s.prewarmed = false;
+      s.prewarmToken = (s.prewarmToken ?? 0) + 1;
+    }
   }
 }
