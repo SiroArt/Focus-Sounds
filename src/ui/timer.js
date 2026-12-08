@@ -1,9 +1,15 @@
 // Focus timer (work / break) with a soft generated chime.
 import { h } from './dom.js';
-import { audioContext, workerTimers } from '../engine/player.js';
+import { initPlayer, outputBus, workerTimers } from '../engine/player.js';
 
-function chime() {
-  const ctx = audioContext();
+async function chime() {
+  let ctx;
+  try {
+    await initPlayer();
+    ctx = audioContextFromBus();
+  } catch {
+    return; // audio was unavailable; title, silence and notification still communicate completion
+  }
   [659.25, 880, 1108.73].forEach((f, i) => {
     const t = ctx.currentTime + i * 0.18;
     const osc = new OscillatorNode(ctx, { frequency: f });
@@ -11,11 +17,16 @@ function chime() {
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(0.12, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
-    osc.connect(g).connect(ctx.destination);
+    osc.connect(g).connect(outputBus());
     osc.start(t);
     osc.stop(t + 1.5);
   });
 }
+
+const audioContextFromBus = () => {
+  const node = outputBus();
+  return node?.context;
+};
 
 /**
  * onFinish() runs when a phase ends (the caller silences the sound), onStart(phase) when one begins.
@@ -72,7 +83,7 @@ export function createTimer({ onFinish, onStart, pauseSound, setPauseSound }) {
       button.textContent = 'Resume timer';
       return;
     }
-    audioContext().resume();
+    initPlayer().catch(() => {});
     if (window.Notification?.permission === 'default') Notification.requestPermission()?.catch(() => {});
     const resumed = left !== null;
     end = Date.now() + (left ?? minutes() * 60000);

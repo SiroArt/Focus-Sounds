@@ -6,11 +6,40 @@ let repl = null;
 let master = null; // music volume (noise has its own path)
 let analyser = null;
 let reverbCache = null;
+let outputTap = null;
+let mediaSink = null;
+let audioRoute = 'destination';
 let playGeneration = 0;
 const preparedPatterns = new WeakMap();
 
+const search = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
+const audioFlags = (search.get('audio') ?? '').toLowerCase();
+const isGeckoAndroid = typeof navigator === 'object' && /Android/i.test(navigator.userAgent) && /Firefox/i.test(navigator.userAgent);
+const audioMode = audioFlags.includes('msad')
+  ? 'msad'
+  : audioFlags.includes('rate44100')
+    ? 'rate44100'
+    : audioFlags.includes('default')
+      ? 'default'
+      : isGeckoAndroid || audioFlags.includes('hint250')
+        ? 'hint250'
+        : 'playback';
+
+function makeContext() {
+  if (audioMode === 'rate44100') return new AudioContext({ sampleRate: 44100, latencyHint: 0.25 });
+  if (audioMode === 'hint250') return new AudioContext({ latencyHint: 0.25 });
+  if (audioMode === 'msad') return new AudioContext({ latencyHint: isGeckoAndroid ? 0.25 : 'playback' });
+  return new AudioContext({ latencyHint: 'playback' });
+}
+
 // Timer that lives in a worker, so a hidden tab does not get its scheduler throttled.
+let sharedTimers;
 export function workerTimers() {
+  sharedTimers ??= createWorkerTimers();
+  return sharedTimers;
+}
+
+function createWorkerTimers() {
   const src = `const t={};onmessage=({data:[op,id,ms]})=>{if(op==='set')t[id]=setInterval(()=>postMessage(id),ms);else{clearInterval(t[id]);delete t[id]}}`;
   const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
   const cbs = new Map();
@@ -29,8 +58,9 @@ export async function initPlayer() {
     return;
   }
   const timers = workerTimers();
-  // This is a listening app, not an instrument: favor stable playback over low latency.
-  const context = new AudioContext({ latencyHint: 'playback' });
+  // Firefox Android otherwise selects an aggressive MMAP/AAudio path for Web Audio. A numeric hint
+  // asks cubeb for a normal playback buffer; `?audio=msad` explicitly tests the media-stream route.
+  const context = makeContext();
   reverbCache = installReverbCache(context);
   // Hand Strudel a fresh context: left to itself, webaudioRepl() re-sets the context it just
   // created, and setAudioContext() closes the "previous" one, which is the same object.
@@ -46,11 +76,63 @@ export async function initPlayer() {
   shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 });
   lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }); // Q is in dB: no peak
   applySoftness();
-  out.connect(shelf).connect(lowpass).connect(master).connect(limiter).connect(ctx.destination);
+  outputTap = new GainNode(ctx, { gain: 1 });
+  out.connect(shelf).connect(lowpass).connect(master).connect(limiter).connect(outputTap);
+  outputTap.connect(ctx.destination);
+  if (audioMode === 'msad') installMediaSink(ctx, outputTap);
   bus = limiter;
 }
 
+/** Optional diagnostic route: limiter -> MediaStream -> normal <audio> media output. */
+function installMediaSink(ctx, source) {
+  try {
+    const destination = ctx.createMediaStreamDestination();
+    const element = document.createElement('audio');
+    element.srcObject = destination.stream;
+    element.autoplay = true;
+    element.playsInline = true;
+    element.muted = false;
+    element.setAttribute('aria-hidden', 'true');
+    element.style.position = 'fixed';
+    element.style.bottom = '0';
+    element.style.opacity = '0';
+    element.style.pointerEvents = 'none';
+    document.body.append(element);
+    mediaSink = { destination, element };
+
+    let route = 'destination';
+    const toDestination = () => {
+      if (route === 'destination') return;
+      source.disconnect(destination);
+      source.connect(ctx.destination);
+      audioRoute = route = 'destination';
+    };
+    const toMediaStream = () => {
+      if (route === 'media-stream') return;
+      source.disconnect(ctx.destination);
+      source.connect(destination);
+      audioRoute = route = 'media-stream';
+    };
+    const useDestination = (reason) => {
+      toDestination();
+      console.warn(`Audio MediaStream route disabled: ${reason}`);
+    };
+
+    toDestination();
+    element.addEventListener('playing', toMediaStream);
+    element.addEventListener('error', () => useDestination('media element error'));
+    element.addEventListener('stalled', () => useDestination('media stream stalled'));
+    element.addEventListener('pause', toDestination);
+    element.play().catch((error) => useDestination(error.message));
+  } catch (error) {
+    console.warn(`Audio MediaStream route unavailable: ${error.message}`);
+  }
+}
+
 export const audioContext = () => strudel.getAudioContext();
+export const audioContextIfReady = () => (repl ? strudel.getAudioContext() : null);
+export const getAudioMode = () => audioMode;
+export const audioRouteStats = () => ({ mode: audioMode, route: audioRoute, mediaSink: !!mediaSink });
 export const getAnalyser = () => {
   if (!analyser && repl) {
     analyser = new AnalyserNode(audioContext(), { fftSize: 2048, smoothingTimeConstant: 0.85 });

@@ -11,6 +11,7 @@ import { drums } from './engine/compose.js';
 import { NAMES } from './engine/theory.js';
 import { randomSeed } from './engine/rng.js';
 import * as player from './engine/player.js';
+import { audioWatchLog, startAudioWatch } from './engine/audio-watch.js';
 import { createTimer } from './ui/timer.js';
 
 if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS === 'true') await import('./test-hooks.js');
@@ -88,6 +89,16 @@ const persistSoon = () => {
   persistTimer = setTimeout(persist, 250);
 };
 window.addEventListener('pagehide', persist);
+const debugAudio = typeof location === 'object' && new URLSearchParams(location.search).get('debug') === 'audio';
+let stopAudioWatch;
+function startDebugWatch() {
+  if (!debugAudio || stopAudioWatch || !player.audioContextIfReady()) return;
+  stopAudioWatch = startAudioWatch(
+    player.audioContextIfReady,
+    () => ({ ...player.audioRouteStats(), ...player.reverbCacheStats(), noiseBytes: ambience.cacheBytes }),
+    player.workerTimers(),
+  );
+}
 
 // ---------- transport ----------
 async function startMusic() {
@@ -113,6 +124,7 @@ async function setPlaying(on) {
       await startMusic();
       conductor.preparePatterns();
       conductor.prewarm(shownSection);
+      startDebugWatch();
     } else {
       // paused before the requested change reached its bar line: resume with the new choice
       if (queued && player.currentCycle() < queued.start) shownSection = queued;
@@ -840,4 +852,4 @@ if (navigator.mediaSession) {
 build();
 applyPad();
 render();
-window.__app = { conductor, state, player, ambience, isPlaying: () => playing };
+window.__app = { conductor, state, player, ambience, isPlaying: () => playing, audioLogs: audioWatchLog };
