@@ -286,7 +286,8 @@ export function makeBuffer(ctx, sound, channels = makeChannels(sound, ctx.sample
 
 export class Ambience {
   /** generate(id, sampleRate) -> Promise of channel data; omit to generate on this thread. */
-  constructor(getContext, generate, getOutput, cacheLimit = CACHE_LIMIT) {
+  constructor(getContext, generate, getOutput, cacheLimit = CACHE_LIMIT, maxActive = 12) {
+    this.maxActive = maxActive;
     this.getOutput = getOutput;
     this.getContext = getContext;
     this.generate = generate;
@@ -350,6 +351,7 @@ export class Ambience {
     const v = this.masterLevel > 0 ? (this.levels[id] ?? 0) : 0;
     let node = this.active.get(id);
     if (v > 0 && !node) {
+      if (this.active.size >= this.maxActive) return;
       const sound = SOUNDS.find((s) => s.id === id);
       if (!sound) return;
       if (!this.cache.has(id)) {
@@ -419,5 +421,14 @@ export class Ambience {
     }
     this.active.clear();
     this.#trimCache();
+  }
+
+  dispose() {
+    this.stop();
+    this.master?.disconnect();
+    this.master = null;
+    this.cache.clear();
+    this.cacheBytes = 0;
+    this.pending.clear();
   }
 }

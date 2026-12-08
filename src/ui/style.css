@@ -67,6 +67,11 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 dialog td { padding: 2px 14px 2px 0; }
 kbd { font: 0.85em ui-monospace, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
 
+.debug-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.debug { display: grid; gap: 4px; font-size: .82rem; }
+.debug select, .debug input[type=url] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 4px; min-width: 0; }
+.debug-log { overflow: auto; max-height: 9rem; margin: 10px 0 0; padding: 8px; font: 11px/1.45 ui-monospace, monospace; white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+
 /* Desktop first: player and tools | styles | noise mixer. */
 @media (min-width: 1200px) {
   #app { max-width: 1600px; display: grid; column-gap: 12px; align-items: start;

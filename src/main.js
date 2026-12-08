@@ -12,6 +12,8 @@ import { NAMES } from './engine/theory.js';
 import { randomSeed } from './engine/rng.js';
 import * as player from './engine/player.js';
 import { audioWatchLog, startAudioWatch } from './engine/audio-watch.js';
+import { debugSettings, saveDebugSettings } from './engine/debug-settings.js';
+import { installDebugPanel } from './ui/debug-panel.js';
 import { createTimer } from './ui/timer.js';
 
 if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS === 'true') await import('./test-hooks.js');
@@ -66,7 +68,7 @@ conductor.reset(randomSeed());
 conductor.onPattern = (pattern, piece) => player.preparePattern(pattern, piece.bars).catch((err) => console.warn('Audio preparation failed', err));
 conductor.prewarm(conductor.sections[0]);
 
-const ambience = new Ambience(player.audioContext, generateInWorker, player.outputBus);
+const ambience = new Ambience(player.audioContext, generateInWorker, player.outputBus, undefined, Number.isFinite(Number(debugSettings.ambienceLimit)) ? Number(debugSettings.ambienceLimit) : 12);
 ambience.masterLevel = state.ambienceVolume;
 ambience.levels = { ...state.ambience };
 
@@ -89,13 +91,18 @@ const persistSoon = () => {
   persistTimer = setTimeout(persist, 250);
 };
 window.addEventListener('pagehide', persist);
-const debugAudio = typeof location === 'object' && new URLSearchParams(location.search).get('debug') === 'audio';
+const debugParam = typeof location === 'object' ? (new URLSearchParams(location.search).get('debug') ?? '').toLowerCase() : '';
+if (debugParam.includes('probe') || debugParam.includes('all')) debugSettings.probe = true;
+if (debugParam.includes('title') || debugParam.includes('all')) debugSettings.titleChannel = true;
+if (debugParam.includes('beacon') || debugParam.includes('all')) debugSettings.beaconUrl ??= 'http://127.0.0.1:8766/';
+if (debugParam) saveDebugSettings();
+const debugEnabled = debugParam.includes('audio') || debugParam.includes('ui') || debugParam.includes('probe') || debugSettings.probe || debugSettings.titleChannel || Boolean(debugSettings.beaconUrl);
 let stopAudioWatch;
 function startDebugWatch() {
-  if (!debugAudio || stopAudioWatch || !player.audioContextIfReady()) return;
+  if (!debugEnabled || stopAudioWatch || !player.audioContextIfReady()) return;
   stopAudioWatch = startAudioWatch(
     player.audioContextIfReady,
-    () => ({ ...player.audioRouteStats(), ...player.reverbCacheStats(), noiseBytes: ambience.cacheBytes }),
+    () => ({ ...player.audioRouteStats(), ...player.reverbCacheStats(), ...player.schedulerStats(), noiseBytes: ambience.cacheBytes }),
     player.workerTimers(),
   );
 }
@@ -347,6 +354,7 @@ async function runCode(source = ui.code.value) {
     customCode = source;
     state.musicOn = true;
     await player.play(pattern);
+    startDebugWatch();
     if (!playing) {
       ambience.start();
       playing = true;
@@ -852,4 +860,15 @@ if (navigator.mediaSession) {
 build();
 applyPad();
 render();
+if (debugEnabled) {
+  installDebugPanel({
+    player,
+    ambience,
+    conductor,
+    isPlaying: () => playing,
+    setPlaying,
+    getAudioLogs: audioWatchLog,
+    getShownSection: () => shownSection,
+  });
+}
 window.__app = { conductor, state, player, ambience, isPlaying: () => playing, audioLogs: audioWatchLog };

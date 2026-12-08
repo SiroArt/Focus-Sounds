@@ -1,12 +1,16 @@
 // Glue between Strudel's scheduler, the master volume and offline rendering.
 import * as strudel from '@strudel/web';
 import { installReverbCache } from './reverb-cache.js';
+import { debugSettings, saveDebugSettings } from './debug-settings.js';
+import { installProbe, patchScheduledStarts, removeProbe } from './audio-probe.js';
 
 let repl = null;
 let master = null; // music volume (noise has its own path)
 let analyser = null;
 let reverbCache = null;
 let outputTap = null;
+let limiterNode = null;
+let probeNode = null;
 let mediaSink = null;
 let audioRoute = 'destination';
 let playGeneration = 0;
@@ -15,7 +19,7 @@ const preparedPatterns = new WeakMap();
 const search = typeof location === 'object' ? new URLSearchParams(location.search) : new URLSearchParams();
 const audioFlags = (search.get('audio') ?? '').toLowerCase();
 const isGeckoAndroid = typeof navigator === 'object' && /Android/i.test(navigator.userAgent) && /Firefox/i.test(navigator.userAgent);
-const audioMode = audioFlags.includes('msad')
+const legacyAudioMode = audioFlags.includes('msad')
   ? 'msad'
   : audioFlags.includes('rate44100')
     ? 'rate44100'
@@ -25,10 +29,15 @@ const audioMode = audioFlags.includes('msad')
         ? 'hint250'
         : 'playback';
 
+export function currentAudioMode() {
+  return debugSettings.audioMode === 'auto' ? legacyAudioMode : debugSettings.audioMode;
+}
+
 function makeContext() {
-  if (audioMode === 'rate44100') return new AudioContext({ sampleRate: 44100, latencyHint: 0.25 });
-  if (audioMode === 'hint250') return new AudioContext({ latencyHint: 0.25 });
-  if (audioMode === 'msad') return new AudioContext({ latencyHint: isGeckoAndroid ? 0.25 : 'playback' });
+  const mode = currentAudioMode();
+  if (mode === 'rate44100') return new AudioContext({ sampleRate: 44100, latencyHint: 0.25 });
+  if (mode === 'hint250') return new AudioContext({ latencyHint: 0.25 });
+  if (mode === 'msad') return new AudioContext({ latencyHint: isGeckoAndroid ? 0.25 : 'playback' });
   return new AudioContext({ latencyHint: 'playback' });
 }
 
@@ -58,8 +67,7 @@ export async function initPlayer() {
     return;
   }
   const timers = workerTimers();
-  // Firefox Android otherwise selects an aggressive MMAP/AAudio path for Web Audio. A numeric hint
-  // asks cubeb for a normal playback buffer; `?audio=msad` explicitly tests the media-stream route.
+  // Modes are selectable from the URL or diagnostic panel. Firefox Android uses hint250 by default.
   const context = makeContext();
   reverbCache = installReverbCache(context);
   // Hand Strudel a fresh context: left to itself, webaudioRepl() re-sets the context it just
@@ -72,15 +80,95 @@ export async function initPlayer() {
   const out = strudel.getSuperdoughAudioController().output.destinationGain;
   out.disconnect();
   master = new GainNode(ctx, { gain: 0 }); // fade up from silence, never down from full
-  const limiter = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
+  limiterNode = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
   shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 });
   lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }); // Q is in dB: no peak
   applySoftness();
+  applyLimiter();
   outputTap = new GainNode(ctx, { gain: 1 });
-  out.connect(shelf).connect(lowpass).connect(master).connect(limiter).connect(outputTap);
+  out.connect(shelf).connect(lowpass).connect(master).connect(limiterNode).connect(outputTap);
   outputTap.connect(ctx.destination);
-  if (audioMode === 'msad') installMediaSink(ctx, outputTap);
-  bus = limiter;
+  bus = limiterNode;
+  setSchedulerLatency(debugSettings.schedulerLatency);
+  if (currentAudioMode() === 'msad') installMediaSink(ctx, outputTap);
+  patchScheduledStarts();
+  if (debugSettings.probe) await enableProbe();
+}
+
+export function applyLimiter() {
+  if (!limiterNode) return;
+  if (debugSettings.limiter) {
+    limiterNode.threshold.value = -8;
+    limiterNode.knee.value = 6;
+    limiterNode.ratio.value = 12;
+    limiterNode.attack.value = 0.003;
+    limiterNode.release.value = 0.2;
+  } else {
+    // Ratio 1 and zero threshold is a transparent compressor, avoiding graph reconnection.
+    limiterNode.threshold.value = 0;
+    limiterNode.knee.value = 0;
+    limiterNode.ratio.value = 1;
+    limiterNode.attack.value = 0.003;
+    limiterNode.release.value = 0.2;
+  }
+}
+
+export function setSchedulerLatency(seconds = debugSettings.schedulerLatency) {
+  if (!repl?.scheduler) return;
+  repl.scheduler.latency = Number(seconds) || 0.1;
+  repl.scheduler.clock?.setDuration?.(() => repl.scheduler.clock.duration);
+}
+
+export async function enableProbe() {
+  if (!repl || probeNode) return;
+  patchScheduledStarts();
+  probeNode = await installProbe(audioContext(), limiterNode, outputTap);
+  return probeNode;
+}
+
+export function disableProbe() {
+  removeProbe(limiterNode, outputTap, probeNode);
+  probeNode = null;
+}
+
+export function probeNodeHandle() {
+  return probeNode;
+}
+
+export function disposePlayer() {
+  playGeneration++;
+  if (repl) repl.scheduler?.stop?.();
+  try {
+    mediaSink?.element?.pause?.();
+    mediaSink?.element?.remove?.();
+  } catch {
+    /* page may be unloading */
+  }
+  const ctx = audioContextIfReady();
+  try {
+    outputTap?.disconnect();
+    probeNode?.disconnect();
+    limiterNode?.disconnect();
+    master?.disconnect();
+    shelf?.disconnect();
+    lowpass?.disconnect();
+    analyser?.disconnect();
+  } catch {
+    /* nodes are already detached with the context */
+  }
+  mediaSink = null;
+  audioRoute = 'destination';
+  outputTap = null;
+  probeNode = null;
+  limiterNode = null;
+  master = null;
+  analyser = null;
+  bus = null;
+  shelf = null;
+  lowpass = null;
+  reverbCache = null;
+  repl = null;
+  if (ctx && ctx.state !== 'closed') ctx.close();
 }
 
 /** Optional diagnostic route: limiter -> MediaStream -> normal <audio> media output. */
@@ -131,8 +219,8 @@ function installMediaSink(ctx, source) {
 
 export const audioContext = () => strudel.getAudioContext();
 export const audioContextIfReady = () => (repl ? strudel.getAudioContext() : null);
-export const getAudioMode = () => audioMode;
-export const audioRouteStats = () => ({ mode: audioMode, route: audioRoute, mediaSink: !!mediaSink });
+export const getAudioMode = () => currentAudioMode();
+export const audioRouteStats = () => ({ mode: currentAudioMode(), route: audioRoute, mediaSink: !!mediaSink, probe: !!probeNode });
 export const getAnalyser = () => {
   if (!analyser && repl) {
     analyser = new AnalyserNode(audioContext(), { fftSize: 2048, smoothingTimeConstant: 0.85 });
@@ -141,6 +229,17 @@ export const getAnalyser = () => {
   return analyser;
 };
 export const reverbCacheStats = () => reverbCache?.stats() ?? { entries: 0, bytes: 0 };
+export const schedulerStats = () => {
+  const scheduler = repl?.scheduler;
+  if (!scheduler) return {};
+  return {
+    started: Boolean(scheduler.started),
+    currentCycle: currentCycle(),
+    scheduledUntil: scheduledUntil(),
+    cps: scheduler.cps,
+    latency: scheduler.latency,
+  };
+};
 let bus = null;
 /** Where everything audible should go: a limiter shared by music and ambience. */
 export const outputBus = () => bus ?? audioContext().destination;

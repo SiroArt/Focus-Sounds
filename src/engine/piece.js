@@ -3,6 +3,7 @@ import * as strudel from '@strudel/web';
 import { makeRng } from './rng.js';
 import { buildChords, NAMES } from './theory.js';
 import { stackCode } from './compose.js';
+import { debugSettings } from './debug-settings.js';
 
 export const LAYERS = ['drums', 'bass', 'chords', 'melody', 'extra'];
 const ORBITS = { drums: 1, bass: 2, chords: 3, melody: 4, extra: 5 };
@@ -73,16 +74,29 @@ export function evaluateExpression(expression) {
   return fn(...SCOPE.map((name) => strudel[name]));
 }
 
+const SIMPLE_SOUNDS = new Set(['sine', 'triangle', 'square', 'sawtooth', 'supersaw', 'pulse', 'white', 'pink', 'brown']);
+
+function applyDebugVoicing(value) {
+  const v = { ...value };
+  if (debugSettings.reverbMode === 'off') v.room = 0;
+  if (debugSettings.reverbMode === 'short' && typeof v.roomsize === 'number') v.roomsize = Math.min(v.roomsize, 2);
+  if (debugSettings.synthMode === 'simple' && SIMPLE_SOUNDS.has(v.s) && v.s !== 'sine' && v.s !== 'white' && v.s !== 'pink' && v.s !== 'brown') v.s = 'sine';
+  if (debugSettings.synthMode === 'silent') v.postgain = 0;
+  return v;
+}
+
 export function compilePiece(piece, muted, tempo = 1) {
   const pattern = evaluateExpression(pieceExpression(piece, muted));
   // trim = per-genre loudness calibration; cps travels with each event so tempo changes are exact
-  return pattern.withValue((v) => ({
-    ...v,
-    postgain: (v.postgain ?? 1) * piece.trim,
-    cps: piece.cps * tempo,
-    // the browser's delay line tops out at 1 s; slow styles can ask for more
-    ...(v.delaytime > 1 && { delaytime: 1 }),
-  }));
+  return pattern.withValue((value) => {
+    const v = applyDebugVoicing(value);
+    return {
+      ...v,
+      postgain: (v.postgain ?? 1) * piece.trim,
+      cps: piece.cps * tempo,
+      ...(v.delaytime > 1 && { delaytime: 1 }),
+    };
+  });
 }
 
 /** Compile code from the editor. Accepts the format of pieceSource (comments + setcps + expression). */
@@ -95,5 +109,5 @@ export function compileSource(source) {
     .replace(/;$/, '');
   const pattern = evaluateExpression(expression);
   if (!pattern?.queryArc) throw new Error('The code must end in a pattern, e.g. stack(...)');
-  return pattern.withValue((v) => ({ ...v, cps }));
+  return pattern.withValue((value) => ({ ...applyDebugVoicing(value), cps }));
 }
