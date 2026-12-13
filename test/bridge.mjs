@@ -29,12 +29,13 @@ let bridged = 0;
 for (const seed of seeds) {
   const t = await page.evaluate(async (s) => {
     const r = await window.__test.transition(s);
-    return { quiet: r.quiet, label: r.label };
+    return { quiet: r.quiet, label: r.label, ratio: r.join / Math.max(r.before, r.after) };
   }, seed);
   if (t.label.includes('bridged')) bridged++;
+  if (t.label.includes('bridged') && (t.ratio > 1.4 || t.ratio < 0.5)) bad.push(`seed ${seed}: join level ${t.ratio.toFixed(2)}x its neighbours  ${t.label}`);
   if (t.quiet >= 0.25) bad.push(`seed ${seed}: ${t.quiet.toFixed(2)} s quiet  ${t.label}`);
 }
-console.log(`transition sweep (${seeds.length} seeds): ${bridged} bridged, ${bad.length} with a gap >= 0.25 s`);
+console.log(`transition sweep (${seeds.length} seeds): ${bridged} bridged, ${bad.length} with a gap >= 0.25 s or a join level off by more than 1.4x`);
 bad.forEach((b) => console.log(`  ${b}`));
 await browser.close();
 server.close();

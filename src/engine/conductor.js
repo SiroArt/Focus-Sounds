@@ -177,8 +177,8 @@ export class Conductor {
       const override = this.drumOverride ?? (fill ? FILL : null);
       const piece = override ? { ...section.piece, layers: { ...section.piece.layers, drums: override } } : section.piece;
       let pattern = compilePiece(piece, muted, this.settings.tempo);
-      // chords alone are much quieter than a full arrangement: lift them so the bridge isn't a hole
-      if (section.bridge) pattern = pattern.withValue((v) => ({ ...v, postgain: v.postgain * 2.5 }));
+      // chords plus bass sit a little below a full arrangement: a small lift (2.5 was sized for chords alone and made the bridge twice as loud)
+      if (section.bridge) pattern = pattern.withValue((v) => ({ ...v, postgain: v.postgain * 1.1 }));
       section.patterns.set(key, pattern);
       this.onPattern?.(pattern, section.piece);
     }
