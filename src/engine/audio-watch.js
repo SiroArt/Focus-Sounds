@@ -8,6 +8,9 @@ const log = (event) => {
   console.info('[audio]', JSON.stringify(entry));
 };
 
+/** Let other code put a line into the same log (who started or stopped playback, dropped notes). */
+export const noteAudioEvent = (event) => log(event);
+
 export function startAudioWatch(getContext, getStats, timers = { setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (id) => clearInterval(id) }) {
   const ctx = getContext();
   if (!ctx) return () => {};

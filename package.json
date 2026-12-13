@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "VITE_TEST_HOOKS=true vite build && node test/noise.mjs && node test/performance.mjs && node test/harness.mjs && node test/ui.mjs",
+    "test": "VITE_TEST_HOOKS=true vite build && node test/noise.mjs && node test/performance.mjs && node test/harness.mjs && node test/ui.mjs && node test/stall.mjs",
     "dev": "vite",
     "build": "vite build && vite build --mode single",
     "serve": "vite preview --port 4173"

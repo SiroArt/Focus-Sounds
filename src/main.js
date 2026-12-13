@@ -11,7 +11,7 @@ import { drums } from './engine/compose.js';
 import { NAMES } from './engine/theory.js';
 import { randomSeed } from './engine/rng.js';
 import * as player from './engine/player.js';
-import { audioWatchLog, startAudioWatch } from './engine/audio-watch.js';
+import { audioWatchLog, noteAudioEvent, startAudioWatch } from './engine/audio-watch.js';
 import { debugSettings, saveDebugSettings } from './engine/debug-settings.js';
 import { installDebugPanel } from './ui/debug-panel.js';
 import { createTimer } from './ui/timer.js';
@@ -120,6 +120,8 @@ async function startMusic() {
 }
 
 async function setPlaying(on) {
+  // diagnostics only: who asked? (key, button, mediaSession, timer ...)
+  if (debugEnabled && on !== playing) noteAudioEvent({ ev: 'setPlaying', on, busy, caller: (new Error().stack ?? '').split('\n').slice(2, 4).map((l) => l.trim().slice(0, 90)).join(' < ') });
   if (busy || on === playing) return;
   busy = true;
   try {

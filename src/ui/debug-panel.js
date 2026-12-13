@@ -10,6 +10,17 @@ export function installDebugPanel({ player, ambience, conductor, isPlaying, setP
     controls.push(h('label.debug', {}, label, input));
     return input;
   };
+  // Strudel reports notes it could not schedule only on the console; count them so a phone run can show them
+  const drops = { queries: 0, late: 0 };
+  for (const method of ['log', 'warn']) {
+    const original = console[method].bind(console);
+    console[method] = (...args) => {
+      const text = String(args[0]);
+      if (/skip query: too late/.test(text)) drops.queries++;
+      else if (/cannot schedule sounds in the past/.test(text)) drops.late++;
+      original(...args);
+    };
+  }
   const status = h('pre.debug-log', { 'aria-live': 'polite' }, 'Audio diagnostics are ready. Start playback to collect data.');
   let appliedMode = player.currentAudioMode();
 
@@ -29,6 +40,7 @@ export function installDebugPanel({ player, ambience, conductor, isPlaying, setP
   addControl('Synths', select('synthMode', ['full', 'simple', 'silent'], debugSettings.synthMode, (v) => set({ synthMode: v }, true)));
   addControl('Ambience limit', select('ambienceLimit', [12, 8, 4, 2, 0], debugSettings.ambienceLimit, (v) => set({ ambienceLimit: Number(v) })));
   addControl('Scheduler latency', select('schedulerLatency', [0.1, 0.25, 0.5, 1], debugSettings.schedulerLatency, (v) => set({ schedulerLatency: Number(v) })));
+  addControl('Scheduler lookahead (restart)', select('schedulerOverlap', [0.1, 0.3, 0.5, 0.9, 1.4], debugSettings.schedulerOverlap, (v) => set({ schedulerOverlap: Number(v) })));
   addControl('Limiter', check('limiter', debugSettings.limiter, (v) => set({ limiter: v }, true)));
   addControl('Audio probe', check('probe', debugSettings.probe, (v) => set({ probe: v }, true)));
   addControl('Title telemetry', check('titleChannel', debugSettings.titleChannel, (v) => set({ titleChannel: v })));
@@ -113,9 +125,11 @@ export function installDebugPanel({ player, ambience, conductor, isPlaying, setP
       },
       probe: player.probeNodeHandle()?.probeState?.latest ?? null,
       scheduler: player.schedulerStats(),
+      drops: { ...drops },
+      overlap: debugSettings.schedulerOverlap,
       reverb: player.reverbCacheStats(),
       noise: { cacheBytes: ambience.cacheBytes, active: ambience.active.size, limit: ambience.maxActive },
-      watchTail: logs.slice(-8),
+      watchTail: logs.filter((l) => l.ev !== 'tick').slice(-8),
     };
   }
 

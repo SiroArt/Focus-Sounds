@@ -10,6 +10,7 @@ const defaults = {
   synthMode: 'full', // full | simple | silent
   ambienceLimit: 12,
   schedulerLatency: 0.1,
+  schedulerOverlap: 0.9, // seconds Strudel plans ahead on top of its 0.1 s tick. A busy page can stall for about this long (+0.2 s) before notes are dropped; changes you make are heard that much later. Takes effect after restart
   limiter: true,
   probe: false,
   titleChannel: false,

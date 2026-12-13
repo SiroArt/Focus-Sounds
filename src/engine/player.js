@@ -72,6 +72,7 @@ export async function initPlayer() {
   reverbCache = installReverbCache(context);
   // Hand Strudel a fresh context: left to itself, webaudioRepl() re-sets the context it just
   // created, and setAudioContext() closes the "previous" one, which is the same object.
+  globalThis.__strudelClock = { overlap: Number(debugSettings.schedulerOverlap) || 0.1 };
   repl = await strudel.initStrudel({ audioContext: context, setInterval: timers.setInterval, clearInterval: timers.clearInterval });
   await strudel.getAudioContext().resume();
   await strudel.initAudio();
@@ -292,8 +293,20 @@ export async function preparePattern(pattern, cycles = 1) {
   }
 }
 
+// Notes are handed to the audio graph this far ahead of time (tick + lookahead + latency). After a stop they are still
+// queued, silenced only by the muted master, so a restart inside this window would let them sound over the new music.
+let stoppedAt = null;
+const queuedAheadSeconds = () => 0.3 + (Number(debugSettings.schedulerOverlap) || 0.1) + (Number(debugSettings.schedulerLatency) || 0.1);
+async function waitForStaleNotes(generation) {
+  if (stoppedAt === null) return true;
+  const wait = stoppedAt + queuedAheadSeconds() - audioContext().currentTime;
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  return generation === playGeneration;
+}
+
 export const play = async (pattern) => {
   const generation = ++playGeneration;
+  if (!(await waitForStaleNotes(generation))) return;
   muted = false;
   applyVolume();
   await preparePattern(pattern);
@@ -307,6 +320,7 @@ export const stop = () => {
   if (!repl) return;
   muted = true;
   applyVolume();
+  stoppedAt = audioContext().currentTime;
   repl.scheduler.stop();
 };
 export const isPlaying = () => !!repl?.scheduler.started;
