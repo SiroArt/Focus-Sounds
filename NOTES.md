@@ -66,6 +66,12 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 
 ## Good to know
 
+- Scheduler lookahead: Strudel drops a whole query ("skip query: too late") if the page stalls for more than ~0.2 s,
+  which sounds like a few seconds of missing music. `vite.config.js` patches Strudel's clock so the window is
+  `schedulerOverlap` (default 0.9 s, debug panel "Scheduler lookahead") instead of 0.1 s. `schedulerLatency` does not help.
+  Cost: layer, energy and tempo changes are heard up to ~1 s later. `test/stall.mjs` (part of `npm test`) injects 600 ms stalls
+  and expects 0 drops. `test/bridge.mjs` sweeps medley changes for gaps >= 0.25 s (needs a hooks build; default = known seeds, `node test/bridge.mjs 17 200` = full sweep, ~17 min).
+
 - Strudel is AGPL-3.0: if you publish the site, publish the source too.
 - Develop: `npm run dev`, `npm run build`, `npm test`. See `README.md` and `src/genres/CONTRACT.md`.
 - Local git only, nothing pushed.

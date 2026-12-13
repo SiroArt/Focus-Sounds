@@ -94,7 +94,7 @@ window.addEventListener('pagehide', persist);
 const debugParam = typeof location === 'object' ? (new URLSearchParams(location.search).get('debug') ?? '').toLowerCase() : '';
 if (debugParam.includes('probe') || debugParam.includes('all')) debugSettings.probe = true;
 if (debugParam.includes('title') || debugParam.includes('all')) debugSettings.titleChannel = true;
-if (debugParam.includes('beacon') || debugParam.includes('all')) debugSettings.beaconUrl ??= 'http://127.0.0.1:8766/';
+if (debugParam.includes('beacon') || debugParam.includes('all')) debugSettings.beaconUrl ||= 'http://127.0.0.1:8766/';
 if (debugParam) saveDebugSettings();
 const debugEnabled = debugParam.includes('audio') || debugParam.includes('ui') || debugParam.includes('probe') || debugSettings.probe || debugSettings.titleChannel || Boolean(debugSettings.beaconUrl);
 let stopAudioWatch;

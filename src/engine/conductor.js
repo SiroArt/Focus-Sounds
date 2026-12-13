@@ -162,7 +162,8 @@ export class Conductor {
     // the beat pad takes over from the style's drums, whatever the Drums button says
     if (this.drumOverride) muted.delete('drums');
     if (section.bridge) {
-      for (const l of ['drums', 'bass', 'melody', 'extra']) muted.add(l);
+      for (const l of ['drums', 'melody', 'extra']) muted.add(l);
+      // chord stabs alone can leave holes of a second: the bass keeps the bridge continuous
       if (this.muted.has('chords') || !layers.chords) muted.delete('bass');
       fill = false;
     }

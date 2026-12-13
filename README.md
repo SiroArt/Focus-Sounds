@@ -26,7 +26,7 @@ Open it once and click something: browsers only allow sound after a click.
     npm install
     npm run dev       # live editing
     npm run build     # dist/ (hosting) and dist-single/ (double-click)
-    npm test          # noise check, per-genre audio render check, browser UI test
+    npm test          # noise check, per-genre audio render check, browser UI test, stall test (test/stall.mjs)
 
 The UI test needs `/usr/bin/chromium`. `node test/harness.mjs --wav` also writes sample WAVs (every style and
 a few medley changes) to `listening/`, plus a WAV and a

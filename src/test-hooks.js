@@ -110,7 +110,21 @@ window.__test = {
       return Math.sqrt(sum / (b - a));
     };
     const afterBridge = c.sections[next].bridge ? 6 : 4;
+    // longest stretch of near-silence around the join (3 bars before to 1 bar after the bridge)
+    const data = buffer.getChannelData(0);
+    const block = Math.round(buffer.sampleRate * 0.02);
+    const from = Math.floor(barStart[3] * buffer.sampleRate);
+    const to = Math.floor(barStart[Math.min(afterBridge + 1, barStart.length - 1)] * buffer.sampleRate);
+    let run = 0;
+    let quiet = 0;
+    for (let i = from; i + block <= to; i += block) {
+      let sum = 0;
+      for (let j = i; j < i + block; j++) sum += data[j] * data[j];
+      run = Math.sqrt(sum / block) < 0.001 ? run + 0.02 : 0;
+      quiet = Math.max(quiet, run);
+    }
     return {
+      quiet,
       label: `${c.sections[next - 1].piece.label} -> ${c.sections[next].piece.label}${c.sections[next].bridge ? ' (bridged)' : ''}`,
       before: rms(2, 4),
       join: rms(4, 6),
