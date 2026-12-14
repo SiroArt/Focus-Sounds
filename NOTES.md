@@ -95,8 +95,10 @@ on one core shared with busy loops and prints that count. Drum & Bass: 33 underr
 House 53 %, Lo-Fi 22 % before; 47 / 27 / 41 / 21 % after).
 
 What the audio thread spent its time on, and what changed:
-- Convolution reverbs (one per layer that uses `room`): cost grows with the impulse response, so `reverb-cache.js` caps it at 1.8 s
+- Convolution reverbs (one per layer that uses `room`): cost grows with the impulse response, so `reverb-cache.js` caps it at 1.2 s (1.8 s in 1.1.0)
   (`globalThis.__reverbMax` for experiments). Deep Ambient's 6 s rooms alone were ~45 points of a core.
+- Chords, melody and extra share one reverb orbit (`ORBITS` in `piece.js`, three convolvers instead of five). Night Outrun: audio
+  thread 22 % -> 14 % of a core; judged identical by ear in an A/B/A test with headphones.
 - Superdough's supersaw worklet computed every voice's frequency (a `Math.pow`) per sample. `vite.config.js` (`supersawBlock`)
   hoists it out of the sample loop; same sound (checked by spectrum), the build fails if Strudel changes so it no longer matches.
 - Not fixed: every note still builds a node chain, and every supersaw note is an AudioWorklet node.

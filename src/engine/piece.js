@@ -6,7 +6,8 @@ import { stackCode } from './compose.js';
 import { debugSettings } from './debug-settings.js';
 
 export const LAYERS = ['drums', 'bass', 'chords', 'melody', 'extra'];
-const ORBITS = { drums: 1, bass: 2, chords: 3, melody: 4, extra: 5 };
+// One orbit is one convolution reverb. Chords, melody and extra share one: same sound by ear (A/B/A test), two fewer convolvers.
+const ORBITS = globalThis.__orbits ?? { drums: 1, bass: 2, chords: 3, melody: 3, extra: 3 }; // __orbits: experiments only
 
 /**
  * Deterministic: the same (genre, seed, opts) gives the same music.

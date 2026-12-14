@@ -4,7 +4,7 @@
 const CACHE_LIMIT = 32 * 1024 * 1024;
 // Longest impulse response in seconds. A convolution reverb costs the audio thread in proportion to its length; Deep Ambient's
 // 6-second rooms alone took ~45% of a desktop core, which a phone or an older laptop cannot spare (crackle, gaps).
-const MAX_TAIL = globalThis.__reverbMax ?? 1.8;
+const MAX_TAIL = globalThis.__reverbMax ?? 1.2;
 const bufferSize = (buffer) => buffer.length * buffer.numberOfChannels * 4;
 
 function syncGenerate({ sampleRate, duration, fade }) {
