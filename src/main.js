@@ -651,6 +651,7 @@ function build() {
       ' · ',
       h('a', { href: 'https://github.com/SiroArt/Focus-Sounds/blob/main/LICENSE' }, 'AGPL-3.0-or-later'),
       '.',
+      h('span.version', { title: `Focus Sounds ${__APP_VERSION__} (build ${__APP_COMMIT__})` }, `v${__APP_VERSION__}`),
     ),
   );
 }
@@ -873,4 +874,8 @@ if (debugEnabled) {
     getShownSection: () => shownSection,
   });
 }
+// offline use: keep the whole build in the browser (not for the double-click file, nor for the dev server)
+if (__OFFLINE__ && !import.meta.env.DEV && 'serviceWorker' in navigator && location.protocol.startsWith('http'))
+  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Offline cache not available', err));
+
 window.__app = { conductor, state, player, ambience, isPlaying: () => playing, audioLogs: audioWatchLog };

@@ -1,9 +1,9 @@
 {
   "name": "focus-sounds",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "",
   "scripts": {
-    "test": "VITE_TEST_HOOKS=true vite build && node test/noise.mjs && node test/performance.mjs && node test/harness.mjs && node test/ui.mjs && node test/stall.mjs && node test/bridge.mjs",
+    "test": "VITE_TEST_HOOKS=true vite build && node test/noise.mjs && node test/performance.mjs && node test/harness.mjs && node test/ui.mjs && node test/stall.mjs && node test/bridge.mjs && node test/pwa.mjs",
     "dev": "vite",
     "build": "vite build && vite build --mode single",
     "serve": "vite preview --port 4173"

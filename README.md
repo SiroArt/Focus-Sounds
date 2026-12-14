@@ -19,6 +19,10 @@ or double-click `dist-single/index.html`. To host it, upload the folder `dist/` 
 - **Beat pad** replaces the drums with your own. **Strudel code** shows what is playing; edit and run it.
 - Fully usable from the keyboard: press **H** for the list. Space play/pause, 1-8 scenes, J/K style, arrows volume.
 
+**Install / offline:** the hosted page is a PWA. Use the browser's "Install" button (address bar or menu); after the first
+visit it starts without network, too. The version (`v1.1.0`) is shown bottom right: if it is not the latest, reload with
+Ctrl+Shift+R. The double-click file `dist-single/index.html` has no offline cache (it needs none).
+
 Open it once and click something: browsers only allow sound after a click.
 
 ## Develop
@@ -26,7 +30,7 @@ Open it once and click something: browsers only allow sound after a click.
     npm install
     npm run dev       # live editing
     npm run build     # dist/ (hosting) and dist-single/ (double-click)
-    npm test          # noise check, per-genre audio render check, browser UI test, stall test (test/stall.mjs)
+    npm test          # noise check, per-genre audio render check, browser UI test, stall test, transition sweep, offline/PWA test
 
 The UI test needs `/usr/bin/chromium`. `node test/harness.mjs --wav` also writes sample WAVs (every style and
 a few medley changes) to `listening/`, plus a WAV and a

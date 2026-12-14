@@ -7,12 +7,12 @@ import puppeteer from 'puppeteer-core';
 const root = new URL('..', import.meta.url).pathname;
 const dist = join(root, process.env.DIST ?? 'dist');
 const out = join(root, 'test/out');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer(async (req, res) => {
   const path = req.url.split('?')[0];
   try {
     const body = await readFile(join(dist, path === '/' ? 'index.html' : path));
-    res.writeHead(200, { 'content-type': types[extname(path) || '.html'] }).end(body);
+    res.writeHead(200, { 'content-type': types[extname(path) || '.html'] ?? 'application/octet-stream' }).end(body);
   } catch {
     res.writeHead(404).end();
   }

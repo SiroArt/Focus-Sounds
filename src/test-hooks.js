@@ -1,8 +1,9 @@
 // Exposed for the headless test harness only (and handy in devtools).
 import { GENRES } from './genres/index.js';
-import { createPiece, compilePiece, pieceSource, LAYERS } from './engine/piece.js';
+import { createPiece, compilePiece, compileSource, pieceSource, LAYERS } from './engine/piece.js';
 import { Conductor } from './engine/conductor.js';
 import { renderOffline } from './engine/player.js';
+import { SOUNDS, makeChannels } from './engine/noise.js';
 
 function stats(buffer, seconds) {
   const n = Math.min(buffer.length, Math.ceil(seconds * buffer.sampleRate));
@@ -37,7 +38,76 @@ function toWavBase64(buffer) {
   return btoa(bin);
 }
 
+/** Float32 samples (all channels, planar) as base64 in pieces, so a long render doesn't need one huge string. */
+function floatChunks(buffer, seconds = 5) {
+  const per = Math.round(buffer.sampleRate * seconds);
+  const chunks = [];
+  for (let at = 0; at < buffer.length; at += per) {
+    const n = Math.min(per, buffer.length - at);
+    const interleaved = new Float32Array(n * buffer.numberOfChannels);
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const d = buffer.getChannelData(c);
+      for (let i = 0; i < n; i++) interleaved[i * buffer.numberOfChannels + c] = d[at + i];
+    }
+    const bytes = new Uint8Array(interleaved.buffer);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    chunks.push(btoa(bin));
+  }
+  return { chunks, sampleRate: buffer.sampleRate, channels: buffer.numberOfChannels, length: buffer.length };
+}
+
 window.__test = {
+  /** Any Strudel code through the speakers' output chain (4 channels, pre/post limiter): for negative controls. */
+  async renderCode(source, cycles = 8, sampleRate = 48000) {
+    const { buffer, errors } = await renderOffline(compileSource(source), 0.5, cycles, sampleRate, { chain: true });
+    return { ...floatChunks(buffer), errors: errors.slice(0, 5) };
+  },
+  /** Every ambience loop played twice in a row, so the loop point is in the middle. Stereo, float32 base64. */
+  loops(sampleRate = 48000) {
+    return SOUNDS.map((sound) => {
+      const [l, r] = makeChannels(sound, sampleRate);
+      const bytes = (d) => {
+        const twice = new Float32Array(d.length * 2);
+        twice.set(d);
+        twice.set(d, d.length);
+        const u = new Uint8Array(twice.buffer);
+        let bin = '';
+        for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        return btoa(bin);
+      };
+      return { id: sound.id, seconds: l.length / sampleRate, left: bytes(l), right: bytes(r) };
+    });
+  },
+  /** One generated piece through the speakers' output chain (4 channels: pre L/R, post L/R). */
+  async renderPiece(genreId, seed, bars = 16, sampleRate = 48000, solo = null, suffix = '') {
+    const piece = createPiece(GENRES.find((x) => x.id === genreId), seed);
+    if (suffix) for (const l of solo ? [solo] : LAYERS) if (piece.layers[l]) piece.layers[l] += suffix; // experiments: add effects
+    const n = Math.min(bars, piece.bars * 2);
+    const muted = solo ? new Set(LAYERS.filter((l) => l !== solo)) : undefined;
+    const { buffer, errors } = await renderOffline(compilePiece(piece, muted), piece.cps, n, sampleRate, { chain: true });
+    return { ...floatChunks(buffer), errors: errors.slice(0, 5), label: piece.label };
+  },
+  /** How much of real time a style's graph needs to render (1 = exactly real time; the audio thread has a few ms per 128-sample block). */
+  async cost(genreId, seed, bars = 8, sampleRate = 48000, solo = null, strip = '') {
+    const piece = createPiece(GENRES.find((x) => x.id === genreId), seed);
+    const n = Math.min(bars, piece.bars * 2);
+    if (strip) for (const l of Object.keys(piece.layers)) if (piece.layers[l]) piece.layers[l] = strip.startsWith('+') ? piece.layers[l] + strip.slice(1) : piece.layers[l].replace(new RegExp(strip, 'g'), '');
+    const pat = compilePiece(piece, solo ? new Set(Object.keys(piece.layers).filter((l) => l !== solo)) : undefined);
+    const run = async () => {
+      const t0 = performance.now();
+      const { buffer } = await renderOffline(pat, piece.cps, n, sampleRate, { chain: true });
+      return (performance.now() - t0) / 1000 / buffer.duration;
+    };
+    await run(); // warm-up: JIT, sample and impulse-response caches
+    return { label: piece.label, cost: Math.min(await run(), await run()) };
+  },
+  /** The app's own conductor pattern, rendered offline through the same output chain (4 channels: pre L/R, post L/R). */
+  async renderLive(cycles, sampleRate = 48000) {
+    const c = window.__app.conductor;
+    const { buffer, errors } = await renderOffline(c.pattern(), c.sections[0].piece.cps * c.settings.tempo, cycles, sampleRate, { chain: true });
+    return { ...floatChunks(buffer), errors: errors.slice(0, 5) };
+  },
   genres: () => GENRES.map((g) => ({ id: g.id, name: g.name, modes: g.modes })),
   /** compile + query only: catches syntax errors and bad values for many seeds cheaply */
   check(genreId, seed, opts) {

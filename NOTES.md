@@ -66,6 +66,10 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 
 ## Good to know
 
+- Version: `package.json` `version` is shown bottom right (tooltip: build commit). Bump it for every release.
+- Offline: `vite.config.js` writes `dist/sw.js` (cache name = version + file hash; pages network-first, other files from the cache).
+  `test/pwa.mjs` checks version display, worker, and a start with the server stopped.
+
 - Scheduler lookahead: Strudel drops a whole query ("skip query: too late") if the page stalls for more than ~0.2 s,
   which sounds like a few seconds of missing music. `vite.config.js` patches Strudel's clock so the window is
   `schedulerOverlap` (default 0.9 s, debug panel "Scheduler lookahead") instead of 0.1 s. `schedulerLatency` does not help.
@@ -81,3 +85,18 @@ Nobody has heard it. Tests cover loudness, clipping, spectrograms, tempo changes
 - Each group heading has a tick box for the whole group (half-ticked if only some styles are on)
 - Turning Medley on picks a default from the current style: its group and the groups next to it. "Similar to current style" resets to that. Once you tick anything yourself, the choice is kept
 - Styles played in the last eight sections wait their turn, so every ticked style comes up
+
+## Audio-thread load (found with `tools/clickscan`, fixed in 1.1.0)
+
+Crackle and gaps on laptops and phones were underruns: the audio thread could not render a block in time. Chromium counts them
+itself (`AudioContext.playbackStats.underrunEvents`), and `tools/clickscan/underruns.sh <hooks build> <style>` plays a style
+on one core shared with busy loops and prints that count. Drum & Bass: 33 underruns (0.7 s lost) in 30 s before, 0 after.
+`tools/clickscan/threads.mjs <style>` prints the audio thread's share of a core per style (Drum & Bass 60 %, Deep Ambient 55 %,
+House 53 %, Lo-Fi 22 % before; 47 / 27 / 41 / 21 % after).
+
+What the audio thread spent its time on, and what changed:
+- Convolution reverbs (one per layer that uses `room`): cost grows with the impulse response, so `reverb-cache.js` caps it at 1.8 s
+  (`globalThis.__reverbMax` for experiments). Deep Ambient's 6 s rooms alone were ~45 points of a core.
+- Superdough's supersaw worklet computed every voice's frequency (a `Math.pow`) per sample. `vite.config.js` (`supersawBlock`)
+  hoists it out of the sample loop; same sound (checked by spectrum), the build fails if Strudel changes so it no longer matches.
+- Not fixed: every note still builds a node chain, and every supersaw note is an AudioWorklet node.

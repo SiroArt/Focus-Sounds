@@ -60,6 +60,16 @@ function createWorkerTimers() {
   };
 }
 
+/** The music's output chain. Live and offline renders share it, so a comparison between them is fair. */
+function makeChain(ctx, masterGain = 0) {
+  return {
+    master: new GainNode(ctx, { gain: masterGain }), // live: fade up from silence, never down from full
+    limiterNode: new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 }),
+    shelf: new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 }),
+    lowpass: new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }), // Q is in dB: no peak
+  };
+}
+
 /** Must be called from a click/keypress (browser autoplay rule). */
 export async function initPlayer() {
   if (repl) {
@@ -80,10 +90,7 @@ export async function initPlayer() {
   // reroute Strudel's output: destinationGain -> our volume -> limiter -> speakers
   const out = strudel.getSuperdoughAudioController().output.destinationGain;
   out.disconnect();
-  master = new GainNode(ctx, { gain: 0 }); // fade up from silence, never down from full
-  limiterNode = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 });
-  shelf = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 });
-  lowpass = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }); // Q is in dB: no peak
+  ({ master, limiterNode, shelf, lowpass } = makeChain(ctx));
   applySoftness();
   applyLimiter();
   outputTap = new GainNode(ctx, { gain: 1 });
@@ -244,6 +251,8 @@ export const schedulerStats = () => {
 let bus = null;
 /** Where everything audible should go: a limiter shared by music and ambience. */
 export const outputBus = () => bus ?? audioContext().destination;
+/** Test/diagnostic access: music before and after the limiter. */
+export const tapPoints = () => ({ pre: master, post: limiterNode });
 let shelf = null;
 let lowpass = null;
 let softness = 0.3;
@@ -330,16 +339,35 @@ export const currentCycle = () => (isPlaying() ? Math.max(0, repl.scheduler.now(
 export const scheduledUntil = () => (isPlaying() ? repl.scheduler.lastEnd : 0);
 
 /** Render `cycles` bars of a pattern to an AudioBuffer without the speakers (used by tests/export). */
-export async function renderOffline(pattern, cps, cycles, sampleRate = 44100) {
+export async function renderOffline(pattern, cps, cycles, sampleRate = 44100, { chain = false } = {}) {
   const previous = strudel.getAudioContext();
   if (previous.state !== 'closed') await previous.close();
   const slowest = Math.min(cps, ...pattern.queryArc(0, cycles).map((h) => h.value.cps ?? cps));
   const seconds = cycles / slowest + 2; // room for tails
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+  const ctx = new OfflineAudioContext(chain ? 4 : 2, Math.ceil(seconds * sampleRate), sampleRate);
   strudel.setAudioContext(ctx);
   strudel.setSuperdoughAudioController(null); // rebuilt lazily on the new context
   await strudel.registerSynthSounds();
   await strudel.initAudio();
+  if (chain) {
+    // the same chain as the speakers get, defaults (softness 30 %, volume 65 %); channels 0-1 before the limiter, 2-3 after
+    const out = strudel.getSuperdoughAudioController().output.destinationGain;
+    out.disconnect();
+    const c = makeChain(ctx, 0.65 * 0.65 * 1.6);
+    c.shelf.gain.value = -12 * 0.3;
+    c.lowpass.frequency.value = 20000 * (4500 / 20000) ** 0.3;
+    const merger = new ChannelMergerNode(ctx, { numberOfInputs: 4 });
+    const split = (node, at) => {
+      const sp = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 });
+      node.connect(sp);
+      sp.connect(merger, 0, at);
+      sp.connect(merger, 1, at + 1);
+    };
+    out.connect(c.shelf).connect(c.lowpass).connect(c.master).connect(c.limiterNode);
+    split(c.master, 0);
+    split(c.limiterNode, 2);
+    merger.connect(ctx.destination);
+  }
   const haps = pattern
     .queryArc(0, cycles, { _cps: cps })
     .filter((h) => h.hasOnset())

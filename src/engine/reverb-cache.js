@@ -2,6 +2,9 @@
 // main thread. This adapter keeps the same public AudioContext.createReverb behavior, but moves
 // raw IR generation into a worker and reuses identical impulse responses.
 const CACHE_LIMIT = 32 * 1024 * 1024;
+// Longest impulse response in seconds. A convolution reverb costs the audio thread in proportion to its length; Deep Ambient's
+// 6-second rooms alone took ~45% of a desktop core, which a phone or an older laptop cannot spare (crackle, gaps).
+const MAX_TAIL = globalThis.__reverbMax ?? 1.8;
 const bufferSize = (buffer) => buffer.length * buffer.numberOfChannels * 4;
 
 function syncGenerate({ sampleRate, duration, fade }) {
@@ -139,7 +142,8 @@ export function installReverbCache(ctx) {
     }
   };
 
-  const get = (duration, fade, lp, dim) => {
+  const get = (requested, fade, lp, dim) => {
+    const duration = Math.min(requested, MAX_TAIL);
     const key = JSON.stringify([ctx.sampleRate, duration, fade, lp, dim]);
     let entry = cache.get(key);
     if (entry) {
