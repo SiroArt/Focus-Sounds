@@ -81,6 +81,8 @@ function applyDebugVoicing(value) {
   const v = { ...value };
   if (debugSettings.reverbMode === 'off') v.room = 0;
   if (debugSettings.reverbMode === 'short' && typeof v.roomsize === 'number') v.roomsize = Math.min(v.roomsize, 2);
+  // light: one saw instead of seven detuned ones (the pump pads cost most of a style's CPU)
+  if (debugSettings.synthMode === 'light' && v.s === 'supersaw') v.s = 'sawtooth';
   if (debugSettings.synthMode === 'simple' && SIMPLE_SOUNDS.has(v.s) && v.s !== 'sine' && v.s !== 'white' && v.s !== 'pink' && v.s !== 'brown') v.s = 'sine';
   if (debugSettings.synthMode === 'silent') v.postgain = 0;
   return v;

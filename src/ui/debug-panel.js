@@ -31,13 +31,13 @@ export function installDebugPanel({ player, ambience, conductor, isPlaying, setP
   };
   const check = (name, current, onChange) => h('input', { type: 'checkbox', name, checked: Boolean(current), onchange: (e) => onChange(e.target.checked) });
 
-  addControl('Quality profile', select('audioProfile', ['auto', 'full', 'balanced', 'mobile'], debugSettings.audioProfile, (v) => {
+  addControl('Quality profile', select('audioProfile', ['auto', 'full', 'light', 'balanced', 'mobile'], debugSettings.audioProfile, (v) => {
     applyAudioProfile(v);
     location.reload();
   }));
   addControl('Audio mode', select('audioMode', ['auto', 'playback', 'hint250', 'msad', 'rate44100'], debugSettings.audioMode, (v) => set({ audioMode: v })));
   addControl('Reverb', select('reverbMode', ['full', 'short', 'off'], debugSettings.reverbMode, (v) => set({ reverbMode: v }, true)));
-  addControl('Synths', select('synthMode', ['full', 'simple', 'silent'], debugSettings.synthMode, (v) => set({ synthMode: v }, true)));
+  addControl('Synths', select('synthMode', ['full', 'light', 'simple', 'silent'], debugSettings.synthMode, (v) => set({ synthMode: v }, true)));
   addControl('Ambience limit', select('ambienceLimit', [12, 8, 4, 2, 0], debugSettings.ambienceLimit, (v) => set({ ambienceLimit: Number(v) })));
   addControl('Scheduler latency', select('schedulerLatency', [0.1, 0.25, 0.5, 1], debugSettings.schedulerLatency, (v) => set({ schedulerLatency: Number(v) })));
   addControl('Scheduler lookahead (restart)', select('schedulerOverlap', [0.1, 0.3, 0.5, 0.9, 1.4], debugSettings.schedulerOverlap, (v) => set({ schedulerOverlap: Number(v) })));

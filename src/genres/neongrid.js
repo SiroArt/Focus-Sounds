@@ -68,7 +68,7 @@ const neonGrid = {
         drums.hat(phrase(ctx, hats), { level: 0.03 + energy * 0.04, color: 5500 }),
       ]),
       bass: stackCode([
-        voice(bass(ctx, bassLine, { octaveShift: -1 }), 'sine', {
+        voice(bass(ctx, bassLine), 'sine', {
           gain: duck(0.3, [0.3, 0.8, 1, 1]),
           decay: 0.22,
           sustain: 0.7,

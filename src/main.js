@@ -12,7 +12,7 @@ import { NAMES } from './engine/theory.js';
 import { randomSeed } from './engine/rng.js';
 import * as player from './engine/player.js';
 import { audioWatchLog, noteAudioEvent, startAudioWatch } from './engine/audio-watch.js';
-import { debugSettings, saveDebugSettings } from './engine/debug-settings.js';
+import { applyAudioProfile, debugSettings, saveDebugSettings } from './engine/debug-settings.js';
 import { installDebugPanel } from './ui/debug-panel.js';
 import { createTimer } from './ui/timer.js';
 
@@ -529,6 +529,17 @@ function build() {
       ),
     ),
   );
+  // Light mode: single-oscillator saws and shorter rooms. Lower quality, much less CPU. A device setting, so Reset never touches it.
+  ui.light = h('button', {
+    'data-key': 'Z',
+    title: 'Lower sound quality, much less CPU. Try it if the music crackles or distorts.',
+    onclick: () => {
+      applyAudioProfile(debugSettings.resolvedAudioProfile === 'light' ? 'auto' : 'light');
+      conductor.invalidate();
+      conductor.prewarm(shownSection);
+      render();
+    },
+  });
   ui.padOn = h('button', {
     'data-key': 'P',
     onclick: () => {
@@ -579,7 +590,7 @@ function build() {
       ui.bars,
       h('div.row', {}, ui.next, ui.medley, ui.music, ui.fav),
       h('div.sliders', {}, ui.musicVol, ui.softness, ui.energy, ui.tempo),
-      h('div.row', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers)),
+      h('div.row', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers), ui.light),
       ui.status,
     ),
     h(
@@ -721,6 +732,8 @@ function render() {
   for (const [id] of PAD_ROWS) {
     ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
   }
+  ui.light.textContent = debugSettings.resolvedAudioProfile === 'light' ? 'Light mode: on' : 'Light mode: off';
+  ui.light.classList.toggle('active', debugSettings.resolvedAudioProfile === 'light');
   ui.padOn.textContent = state.padOn ? 'My drums: on' : 'My drums: off';
   ui.padOn.classList.toggle('active', state.padOn);
   ui.favs.replaceChildren(
@@ -778,6 +791,7 @@ const HELP = [
   ['G', 'Start / pause focus timer'],
   ['L', 'Reset focus timer'],
   ['I / O', 'Less / more softness (tames high notes)'],
+  ['Z', 'Light mode on / off (lower quality, less CPU)'],
   ['0', 'Reset music sliders, layers and drums'],
   ['H', 'This help'],
   ['Esc', 'Close help or leave a field'],
@@ -820,6 +834,7 @@ const KEYS = {
   v: () => (ui.codeBox.open = !ui.codeBox.open),
   g: () => click('[data-key=G]'),
   l: () => click('[data-key=L]'),
+  z: () => ui.light.click(),
   i: () => nudge(ui.softness, -0.1),
   o: () => nudge(ui.softness, 0.1),
   0: resetSliders,

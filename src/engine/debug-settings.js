@@ -7,7 +7,7 @@ const defaults = {
   resolvedAudioProfile: 'full', // runtime-only
   audioMode: 'auto', // auto | hint250 | playback | msad | rate44100
   reverbMode: 'full', // full | short | off
-  synthMode: 'full', // full | simple | silent
+  synthMode: 'full', // full | light | simple | silent
   ambienceLimit: 12,
   schedulerLatency: 0.1,
   schedulerOverlap: 0.9, // seconds Strudel plans ahead on top of its 0.1 s tick. A busy page can stall for about this long (+0.2 s) before notes are dropped; changes you make are heard that much later. Takes effect after restart
@@ -20,6 +20,7 @@ const defaults = {
 const profiles = {
   full: { reverbMode: 'full', synthMode: 'full', schedulerLatency: 0.1, ambienceLimit: 12 },
   balanced: { reverbMode: 'short', synthMode: 'full', schedulerLatency: 0.25, ambienceLimit: 8 },
+  light: { reverbMode: 'short', synthMode: 'light', schedulerLatency: 0.1, ambienceLimit: 12 }, // user toggle: single-oscillator saws, short rooms
   mobile: { reverbMode: 'off', synthMode: 'simple', schedulerLatency: 0.5, ambienceLimit: 4 },
 };
 
@@ -55,7 +56,7 @@ function normalize(value) {
 
 function requestedProfile(value) {
   const name = typeof value === 'string' ? value.toLowerCase() : 'auto';
-  return name === 'auto' || name === 'full' || name === 'balanced' || name === 'mobile' ? name : 'auto';
+  return name === 'auto' || name === 'full' || name === 'balanced' || name === 'light' || name === 'mobile' ? name : 'auto';
 }
 
 function resolveProfile(value) {
