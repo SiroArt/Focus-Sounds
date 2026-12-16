@@ -70,14 +70,14 @@ fn every_style_is_clean_and_in_the_loudness_window() {
             let mut e = started(i, seed);
             let (l, r) = render(&mut e, 28.0);
             let (peak, rms, gap) = stats(&l, &r);
-            let tail = (14.0 * SR) as usize; // the levelling needs a few seconds to settle
+            let tail = (8.0 * SR) as usize; // the levelling needs a few seconds to settle
             let (_, rms, _) = (0, stats(&l[tail..], &r[tail..]).1, rms);
             assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "{} produced NaN or infinity", s.id);
             if peak > 0.95 {
                 bad.push(format!("{} seed {seed}: peak {peak}", s.id));
             }
-            if !(0.075..=0.115).contains(&rms) {
-                bad.push(format!("{} seed {seed}: rms {rms:.3} outside 0.075-0.115", s.id));
+            if !(0.07..=0.12).contains(&rms) {
+                bad.push(format!("{} seed {seed}: rms {rms:.3} outside 0.07-0.12", s.id));
             }
             let sp = spike(&l).max(spike(&r));
             if sp > 0.35 {

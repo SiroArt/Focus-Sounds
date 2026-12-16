@@ -123,7 +123,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Focus
     Style {
         id: "lofi", name: "Lo-Fi Focus", group: 0, blurb: "Mellow sevenths, dusty half-asleep drums.",
-        bpm: (70, 84), modes: &[MAJOR, DORIAN, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, swing: 0.16, trim: 0.93,
+        bpm: (70, 84), modes: &[MAJOR, DORIAN, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, swing: 0.16, trim: 1.45,
         kit: &KIT_LOFI,
         drums: &[
             ["x.....o...x.o...", "....x.......x..o", NONE, "x.xoxoxox.xoxoxo", NONE, NONE, NONE, NONE, NONE, NONE],
@@ -137,7 +137,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "ambient", name: "Deep Ambient", group: 0, blurb: "No drums. Slow pads that barely move.",
-        bpm: (56, 66), modes: &[LYDIAN, MAJOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 5, chord_center: 62, bars: 8, trim: 1.0, fill: false,
+        bpm: (56, 66), modes: &[LYDIAN, MAJOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 5, chord_center: 62, bars: 8, trim: 1.23, fill: false,
         bass: Bass::Pat(&SUB, &["1---------------"], 0),
         chords: Hits::Pat(&PAD_AIR, &["x---------------"], 0, 0.12),
         melody: Mel { kind: MelKind::Sparse, patch: &PLUCK_SOFT, rhythms: &[], lo: 69, hi: 88, rest: 0.4, hold: 1.0 },
@@ -146,7 +146,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Classical
     Style {
         id: "baroque", name: "Baroque Invention", group: 1, blurb: "Running keyboard counterpoint over a walking bass.",
-        bpm: (66, 82), modes: &[MAJOR, MINOR], major: CIRCLE, minor: CIRCLE, chord_size: 3, chord_center: 60, trim: 2.54, fill: false,
+        bpm: (66, 82), modes: &[MAJOR, MINOR], major: CIRCLE, minor: CIRCLE, chord_size: 3, chord_center: 60, trim: 2.89, fill: false,
         bass: Bass::Pat(&HARPSI, &["1-.-5-.-8-.-5-.-", "1-.-3-.-5-.-3-.-"], -12),
         chords: Hits::Pat(&HARPSI, &["x---o---x---o---"], -12, 0.03),
         melody: Mel { kind: MelKind::Run, patch: &HARPSI, rhythms: &[], lo: 60, hi: 88, rest: 0.0, hold: 0.8 },
@@ -154,7 +154,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "classical", name: "Classical Sonatina", group: 1, blurb: "Alberti bass with calm question-and-answer phrases.",
-        bpm: (76, 96), modes: &[MAJOR, MINOR], major: CLASSIC, minor: CLASSIC, chord_size: 3, chord_center: 58, trim: 1.8, fill: false,
+        bpm: (76, 96), modes: &[MAJOR, MINOR], major: CLASSIC, minor: CLASSIC, chord_size: 3, chord_center: 58, trim: 2.07, fill: false,
         bass: Bass::Pat(&PIANO_SOFT, &["1-.-.-.-5-.-.-.-"], 0),
         chords: Hits::Pat(&PIANO_SOFT, &["1.3.2.3.1.3.2.3."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &PIANO, rhythms: R_EASY, lo: 64, hi: 86, rest: 0.1, hold: 0.95 },
@@ -162,7 +162,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "nocturne", name: "Quiet Nocturne", group: 1, blurb: "Slow waltz-time piano, soft and spacious.",
-        bpm: (66, 80), modes: &[MAJOR, MINOR], major: SLOW, minor: SLOWM, chord_size: 4, bpb: 3, steps: 12, chord_center: 58, trim: 1.46, fill: false,
+        bpm: (66, 80), modes: &[MAJOR, MINOR], major: SLOW, minor: SLOWM, chord_size: 4, bpb: 3, steps: 12, chord_center: 58, trim: 1.56, fill: false,
         bass: Bass::Pat(&PIANO_SOFT, &["1-----.-----"], 0),
         chords: Hits::Pat(&PIANO_SOFT, &["....o...o...", "....o--.o...", "...-.o..o..."], 0, 0.05),
         melody: Mel { kind: MelKind::Motif, patch: &PIANO_SOFT, rhythms: R_WALTZ, lo: 66, hi: 86, rest: 0.15, hold: 1.2 },
@@ -171,7 +171,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Jazz & Folk
     Style {
         id: "jazz-trio", name: "Jazz Trio", group: 2, blurb: "Walking bass, brushed swing and quiet piano.",
-        bpm: (96, 124), modes: &[MAJOR, DORIAN, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, steps: 12, swing: 0.0, trim: 1.15, fill: false,
+        bpm: (96, 124), modes: &[MAJOR, DORIAN, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, steps: 12, swing: 0.0, trim: 1.58, fill: false,
         kit: &KIT_JAZZ,
         drums: &[["o...........", "...........o", NONE, "...x.....x..", NONE, NONE, NONE, NONE, "x..x.xx..x.x", NONE], ["o.........o.", NONE, NONE, "...x.....x..", NONE, NONE, NONE, NONE, "x..x.xx..x.x", NONE]],
         bass: Bass::Walk(&BASS_UPRIGHT),
@@ -181,7 +181,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "celtic-jig", name: "Celtic Jig", group: 2, blurb: "Lilting 6/8 whistle over a drone and frame drum.",
-        bpm: (92, 112), modes: &[MAJOR, MIXO, DORIAN], major: TWO, minor: TWO, chord_size: 3, bpb: 2, steps: 6, trim: 0.95, fill: false, kit: &KIT_FOLK,
+        bpm: (92, 112), modes: &[MAJOR, MIXO, DORIAN], major: TWO, minor: TWO, chord_size: 3, bpb: 2, steps: 6, trim: 1.23, fill: false, kit: &KIT_FOLK,
         drums: &[["x..x..", "..o..o", NONE, NONE, NONE, "o.oo.o", NONE, NONE, NONE, NONE], ["x..x.o", "...o..", NONE, NONE, NONE, "o.o..o", NONE, NONE, NONE, "..o..."]],
         bass: Bass::Pat(&TRI_BASS, &["1.5.1.", "1.51.5"], 0),
         chords: Hits::Pat(&GUITAR, &["x..o.o", "x.oo.o"], 0, 0.03),
@@ -190,7 +190,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "dub-reggae", name: "Dub Reggae", group: 2, blurb: "One-drop drums, deep bass and long echoes.",
-        bpm: (68, 80), modes: &[MINOR, DORIAN, MIXO], major: SLOW, minor: SLOWM, chord_size: 4, trim: 1.21, kit: &KIT_LOFI,
+        bpm: (68, 80), modes: &[MINOR, DORIAN, MIXO], major: SLOW, minor: SLOWM, chord_size: 4, trim: 2.14, kit: &KIT_LOFI,
         drums: &[["........x.......", "........x.......", NONE, "x.x.x.x.x.x.x.x.", NONE, "..o...o...o...o.", NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_DUB, &["1-..-.5.1--.....", "1---..-.5-.1..-."], 0),
         chords: Hits::Pat(&CLAV, &["..x...x...x...x.", "....x.......x..."], 0, 0.0),
@@ -200,7 +200,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Latin
     Style {
         id: "bossa-nova", name: "Bossa Nova", group: 3, blurb: "Soft rim clave, nylon-string comping, easy ii-V-I.",
-        bpm: (118, 136), modes: &[MAJOR, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 0.99, fill: false, kit: &KIT_JAZZ,
+        bpm: (118, 136), modes: &[MAJOR, MINOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 1.46, fill: false, kit: &KIT_JAZZ,
         drums: &[["x..x..x...x..x..", NONE, NONE, "xoxoxoxoxoxoxoxo", NONE, "x..x..x...x.x...", NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_UPRIGHT, &["1--.5-.-1--.5-..", "1--.5-.-1-.5.-8."], 0),
         chords: Hits::Pat(&GUITAR, &["x..x..x...x..x..", "x..x..x..x..x...", "o..x...xx..x..x."], 0, 0.025),
@@ -209,7 +209,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "salsa", name: "Salsa", group: 3, blurb: "3-2 clave, piano montuno, tumbao bass and congas.",
-        bpm: (162, 184), modes: &[MINOR, MAJOR, DORIAN, HARM], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 0.86, kit: &KIT_LATIN,
+        bpm: (162, 184), modes: &[MINOR, MAJOR, DORIAN, HARM], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 0.98, kit: &KIT_LATIN,
         drums: &[["x..o..x...o..o..", "..o.x...o..xx...", "o..x..o.o..x..x.", "x.x.x.x.x.x.x.x.", "..x....x..x.....", "x..x..x...x.x...", NONE, "xoxoxoxoxoxoxoxo", NONE, "x...x...x.x.x..."]],
         bass: Bass::Pat(&BASS_FM, &["..1--.5-..1--.5.", "1..-.5.1..-.5.1.", "..1-.5.-1.-.5..8"], 0),
         chords: Hits::Pat(&PIANO, &["..x..x..x..x..x.", "x..x..x...x..x..", "..x.x..x..x..x.."], 0, 0.0),
@@ -219,25 +219,25 @@ pub static STYLES: [Style; 31] = [
     // ===== Pop
     Style {
         id: "eurodance", name: "Eurodance", group: 4, blurb: "Four on the floor, offbeat bass, soft stabs and a bright hook.",
-        bpm: (134, 140), modes: &[MINOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.0, kit: &KIT_HOUSE,
+        bpm: (134, 140), modes: &[MINOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.59, kit: &KIT_HOUSE,
         drums: &[["x...x...x...x...", "....x.......x...", "....x.......x...", "..x...x...x...x.", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SAW, &["..1...1...1...1.", "..1.1.1...1.1.1."], 0),
+        bass: Bass::Pat(&BASS_SAW, &["..1...1...1...1.", "..1.1.1...1.1.1."], 12),
         chords: Hits::Pat(&STAB, &["..o...x...o...x.", "..x..o..x..o..x."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &SAW_LEAD, rhythms: R_HOOK, lo: 67, hi: 88, rest: 0.2, hold: 0.7 },
         extra: Hits::Pat(&ARP_SYNTH, &["1234321234321234"], 1, 0.0), ..BASE
     },
     Style {
         id: "italo-disco", name: "Italo Disco", group: 4, blurb: "Bubbling octave bass, glassy arps, warm machine romance.",
-        bpm: (115, 125), modes: &[MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 1.17, kit: &KIT_POP,
+        bpm: (115, 125), modes: &[MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 1.79, kit: &KIT_POP,
         drums: &[["x...x...x...x...", "....x.......x...", "....x.......x...", "..x...x...x...x.", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SYNTH, &["1818181818181818", "1.8.1.8.1.8.1.8."], 0),
+        bass: Bass::Pat(&BASS_SYNTH, &["1818181818181818", "1.8.1.8.1.8.1.8."], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------", "x-------o-------"], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &GLASS, rhythms: R_HOOK, lo: 70, hi: 91, rest: 0.25, hold: 0.8 },
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.4.3.2.1.2."], 1, 0.0), ..BASE
     },
     Style {
         id: "modern-pop", name: "Modern Pop", group: 4, blurb: "Bright plucks, round bass and a hummable hook.",
-        bpm: (96, 116), modes: &[MAJOR, MINOR], major: MAJ, minor: MIN, chord_size: 3, trim: 0.96, kit: &KIT_POP, swing: 0.04,
+        bpm: (96, 116), modes: &[MAJOR, MINOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.55, kit: &KIT_POP, swing: 0.04,
         drums: &[["x.......x.x.....", "....x.......x...", "....x.......x...", "x.xoxoxox.xoxoxo", NONE, NONE, NONE, NONE, NONE, NONE], ["x.....x.x.......", "....x.......x..o", "....x.......x...", "xoxoxoxoxoxoxoxo", "..............x.", NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB_PLUCK, &["1--.1-.-5-.-1-.-", "1-.-1--.5-----1."], 0),
         chords: Hits::Pat(&PLUCK, &["x..x..x...x..x..", "x.x.x.x.x.x.x.x.", "x...x...x...x..."], 0, 0.0),
@@ -246,7 +246,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "city-pop", name: "City Pop", group: 4, blurb: "Glossy ninths, electric piano and bouncing octave bass.",
-        bpm: (98, 112), modes: &[MAJOR, DORIAN], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 5, swing: 0.1, trim: 0.93, kit: &KIT_POP,
+        bpm: (98, 112), modes: &[MAJOR, DORIAN], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 5, swing: 0.1, trim: 1.19, kit: &KIT_POP,
         drums: &[["x..x..x...x..x..", "....x.......x...", NONE, "x.xxx.xxx.xxx.xx", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_SLAP, &["1.8.1.81.8.1.8.1", "1.81.8.51.81.8.5"], 0),
         chords: Hits::Pat(&EP_BRIGHT, &["x..o..x...x..o..", "o.x..o.x..x...o."], 0, 0.02),
@@ -256,16 +256,16 @@ pub static STYLES: [Style; 31] = [
     // ===== Electronic
     Style {
         id: "electro", name: "Electro", group: 5, blurb: "Broken machine funk, rubbery bass, cool synths.",
-        bpm: (112, 126), modes: &[MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 4, trim: 0.93, kit: &KIT_ELECTRO,
+        bpm: (112, 126), modes: &[MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 4, trim: 1.48, kit: &KIT_ELECTRO,
         drums: &[["x..x..x...x..x..", "....x.......x...", "....x.......x...", "x.x.x.x.x.x.x.xo", "......x.......x.", NONE, NONE, NONE, NONE, "...o....o..o...."], ["x.....x.x..x....", "....x.......x..o", NONE, "xxoxxxoxxxoxxxox", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_ACID, &["1..1..1.5..1..8.", "1.1..1.1..5.1..8"], 0),
+        bass: Bass::Pat(&BASS_ACID, &["1..1..1.5..1..8.", "1.1..1.1..5.1..8"], 12),
         chords: Hits::Pat(&STAB, &["..x......x......", "o.......x...o..."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &SAW_LEAD, rhythms: R_CHIP, lo: 64, hi: 86, rest: 0.4, hold: 0.7 },
         extra: Hits::Pat(&ARP_SYNTH, &["1.3.5.3.1.3.5.4."], 0, 0.0), ..BASE
     },
     Style {
         id: "house", name: "Deep House", group: 5, blurb: "Warm sevenths, soft four-on-the-floor, melodic drift.",
-        bpm: (118, 124), modes: &[MINOR, DORIAN, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 0.89, kit: &KIT_HOUSE,
+        bpm: (118, 124), modes: &[MINOR, DORIAN, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 1.43, kit: &KIT_HOUSE,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", "..x...x...x...x.", NONE, NONE, "xoxoxoxoxoxoxoxo", NONE, NONE]],
         bass: Bass::Pat(&SUB_PLUCK, &["..1...1...1...1.", "..1..1....1..5.."], 0),
         chords: Hits::Pat(&STAB, &["..x...o...x...o.", "x..x..x...x..x.."], 0, 0.02),
@@ -274,7 +274,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "techno", name: "Minimal Techno", group: 5, blurb: "Hypnotic pulse, tiny changes, deep low end.",
-        bpm: (124, 130), modes: &[MINOR, PHRYG, DORIAN], major: DRONEY, minor: DRONEY, chord_size: 3, trim: 1.29, kit: &KIT_TECHNO, bars: 8,
+        bpm: (124, 130), modes: &[MINOR, PHRYG, DORIAN], major: DRONEY, minor: DRONEY, chord_size: 3, trim: 2.09, kit: &KIT_TECHNO, bars: 8,
         drums: &[["x...x...x...x...", NONE, "....x.......x...", "..x...x...x...x.", "..x...x...x...x.", NONE, NONE, "xxxxxxxxxxxxxxxx", NONE, "...o.....o..o..."]],
         bass: Bass::Pat(&BASS_ACID, &["..1...1...1...1.", ".1.1.1.1.1.1.1.1"], 0),
         chords: Hits::Pat(&STAB, &["..o.......o.....", "......x.......x."], 0, 0.0),
@@ -283,7 +283,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "dnb", name: "Liquid Drum & Bass", group: 5, blurb: "Fast rolling breaks under slow, lush chords.",
-        bpm: (170, 174), modes: &[MINOR, DORIAN, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 0.77, kit: &KIT_HOUSE,
+        bpm: (170, 174), modes: &[MINOR, DORIAN, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 4, trim: 1.29, kit: &KIT_HOUSE,
         drums: &[["x.........x.....", "....x.......x...", NONE, "x.xxx.xxx.xxx.xx", "..x.......x.....", NONE, NONE, NONE, NONE, NONE], ["x.......x.x.....", "....x.......x.o.", NONE, "xoxoxoxoxoxoxoxo", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-----..1-5-....", "1--.....-1-5----"], 0),
         chords: Hits::Pat(&PAD_SOFT, &["x---------------", "x-------o-------"], 0, 0.05),
@@ -293,16 +293,16 @@ pub static STYLES: [Style; 31] = [
     // ===== Retro
     Style {
         id: "retrowave", name: "Retrowave", group: 6, blurb: "Neon pads, steady eighth bass, big gated snare.",
-        bpm: (86, 104), modes: &[MINOR, MAJOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 1.39, kit: &KIT_RETRO,
+        bpm: (86, 104), modes: &[MINOR, MAJOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.13, kit: &KIT_RETRO,
         drums: &[["x...x...x...x...", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE], ["x..x....x..x....", "....x.......x..o", "....x.......x...", "x.x.x.x.x.x.x.xo", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SYNTH, &["1.1.1.1.1.1.1.1.", "1.1.1.8.1.1.1.5."], 0),
+        bass: Bass::Pat(&BASS_SYNTH, &["1.1.1.1.1.1.1.1.", "1.1.1.8.1.1.1.5."], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------"], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &SAW_LEAD, rhythms: R_HOOK, lo: 67, hi: 88, rest: 0.25, hold: 0.9 },
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.2.1.2.3.5."], 1, 0.0), ..BASE
     },
     Style {
         id: "outrun", name: "Night Outrun", group: 6, blurb: "Darker synthwave with a driving pulse and a lonely lead.",
-        bpm: (96, 112), modes: &[MINOR, PHRYG, HARM], major: MAJ, minor: MIN, chord_size: 3, trim: 1.17, kit: &KIT_RETRO,
+        bpm: (96, 112), modes: &[MINOR, PHRYG, HARM], major: MAJ, minor: MIN, chord_size: 3, trim: 1.88, kit: &KIT_RETRO,
         drums: &[["x...x...x...x...", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", "......x.......x.", NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_SAW, &["1.1.1.1.1.1.1.1.", "1.11.1.1.1.11.1."], 0),
         chords: Hits::Pat(&PAD_NEON, &["x---------------", "x-------o-------"], 0, 0.0),
@@ -311,7 +311,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats and a cold arp.",
-        bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 0.65, kit: &KIT_DEEP_RETRO,
+        bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------"], 0, 0.0),
@@ -320,7 +320,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "grid-strings", name: "β Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",
-        bpm: (90, 104), modes: &[MINOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 4, chord_center: 58, trim: 0.72, fill: false, kit: &KIT_RETRO,
+        bpm: (90, 104), modes: &[MINOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 4, chord_center: 58, trim: 1.48, fill: false, kit: &KIT_RETRO,
         drums: &[["x.......x.......", NONE, "............x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-"], 12),
         chords: Hits::Pat(&PAD_STRINGS, &["x---------------"], 0, 0.08),
@@ -330,7 +330,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Rock
     Style {
         id: "post-rock", name: "Post-Rock", group: 7, blurb: "Clean echoing guitars, tremolo shimmer, slow patient builds.",
-        bpm: (72, 92), modes: &[MAJOR, MINOR, DORIAN, LYDIAN], major: SLOW, minor: SLOWM, chord_size: 3, bars: 8, trim: 2.11, kit: &KIT_ROCK,
+        bpm: (72, 92), modes: &[MAJOR, MINOR, DORIAN, LYDIAN], major: SLOW, minor: SLOWM, chord_size: 3, bars: 8, trim: 2.89, kit: &KIT_ROCK,
         drums: &[["x.......x.......", "........x.......", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, "..............x.", NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_PICK, &["1-------1-------", "1-------5-------"], 0),
         chords: Hits::Pat(&GUITAR_SHIMMER, &["1.3.5.3.1.3.5.3.", "1.2.3.5.3.2.1.2."], 0, 0.0),
@@ -339,7 +339,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "indie-rock", name: "Indie Rock", group: 7, blurb: "Driving eighth-note bass, steady backbeat, muted chugs.",
-        bpm: (108, 128), modes: &[MAJOR, MIXO, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 1.46, kit: &KIT_ROCK,
+        bpm: (108, 128), modes: &[MAJOR, MIXO, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.29, kit: &KIT_ROCK,
         drums: &[["x...x...x..x....", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE], ["x.......x.x.x...", "....x.......x..o", NONE, "xxxxxxxxxxxxxxxx", "..............x.", NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_PICK, &["1.1.1.1.1.1.1.1.", "1.1.1.5.1.1.8.5."], 0),
         chords: Hits::Pat(&GUITAR_DRIVE, &["x.xox.xox.xox.xo", "x...x...x...x..."], 0, 0.02),
@@ -349,7 +349,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Game
     Style {
         id: "collectathon", name: "Cartoon Collectathon", group: 8, blurb: "Oom-pah tuba, banjo rolls and a tune passed around a cartoon band.",
-        bpm: (100, 116), modes: &[MAJOR, MIXO, PHRYGDOM, HARM], major: MAJ, minor: MIN, chord_size: 3, trim: 1.11, kit: &KIT_FOLK,
+        bpm: (100, 116), modes: &[MAJOR, MIXO, PHRYGDOM, HARM], major: MAJ, minor: MIN, chord_size: 3, trim: 1.42, kit: &KIT_FOLK,
         drums: &[["x...x...x...x...", "....x.......x...", NONE, "..x...x...x...x.", NONE, "o.o.o.o.o.o.o.o.", NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&TUBA, &["1.5.1.5.1.5.1.5.", "1.5.1.5.3.5.1.5."], 0),
         chords: Hits::Pat(&BANJO, &["..x...x...x...x.", "x.xxx.xxx.xxx.xx"], 0, 0.02),
@@ -358,16 +358,16 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "chip8", name: "8-Bit Console", group: 8, blurb: "Soft pulse leads, triangle bass, noise drums and quick arpeggios.",
-        bpm: (100, 120), modes: &[MAJOR, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 1.27, kit: &KIT_CHIP,
+        bpm: (100, 120), modes: &[MAJOR, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.54, kit: &KIT_CHIP,
         drums: &[["x.......x.x.....", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE], ["x...x...x...x...", "....x.......x..x", NONE, "xxxxxxxxxxxxxxxx", "......x.....x...", NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&TRI_BASS, &["1.1.5.5.1.1.8.5.", "1.1.1.1.5.5.5.5."], 0),
+        bass: Bass::Pat(&TRI_BASS, &["1.1.5.5.1.1.8.5.", "1.1.1.1.5.5.5.5."], 12),
         chords: Hits::Pat(&SQ_ARP, &["1231231231231231", "1.2.3.2.1.2.3.2."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &SQ_LEAD, rhythms: R_CHIP, lo: 69, hi: 91, rest: 0.2, hold: 0.7 },
         extra: Hits::None, ..BASE
     },
     Style {
         id: "bit16", name: "16-Bit Era", group: 8, blurb: "Warm FM keys, slapped bass and a roomy console sheen.",
-        bpm: (92, 112), modes: &[DORIAN, MAJOR, MINOR], major: MAJ, minor: MIN, chord_size: 4, trim: 0.98, kit: &KIT_POP,
+        bpm: (92, 112), modes: &[DORIAN, MAJOR, MINOR], major: MAJ, minor: MIN, chord_size: 4, trim: 1.25, kit: &KIT_POP,
         drums: &[["x..x..x...x..x..", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&BASS_SLAP, &["1..1..5.1..1.8..", "1.1...1.5..1.1.."], 0),
         chords: Hits::Pat(&EP_BRIGHT, &["x..x..x...x..x..", "o.x...o.x...o.x."], 0, 0.02),
@@ -376,7 +376,7 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "adventure", name: "Overworld Adventure", group: 8, blurb: "Breathy flute and harp over wide, wondrous country.",
-        bpm: (86, 104), modes: &[LYDIAN, MIXO, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 3, trim: 1.26, kit: &KIT_FOLK,
+        bpm: (86, 104), modes: &[LYDIAN, MIXO, MAJOR], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 3, trim: 1.54, kit: &KIT_FOLK,
         drums: &[["x.......x.......", "........o.......", NONE, NONE, NONE, "..o...o...o...o.", NONE, "o.o.o.o.o.o.o.o.", NONE, NONE]],
         bass: Bass::Pat(&BASS_UPRIGHT, &["1-------5-------"], 0),
         chords: Hits::Pat(&HARP, &["1.2.3.2.1.2.3.5.", "1.3.5.3.2.3.5.3."], 0, 0.0),
@@ -385,27 +385,27 @@ pub static STYLES: [Style; 31] = [
     },
     Style {
         id: "village", name: "Cozy Village", group: 8, blurb: "A calm little town: music-box tune over plucked guitar.",
-        bpm: (76, 92), modes: &[MAJOR, LYDIAN, MIXO], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 3, trim: 1.0, kit: &KIT_FOLK, fill: false,
+        bpm: (76, 92), modes: &[MAJOR, LYDIAN, MIXO], major: SOFT_MAJ, minor: SOFT_MIN, chord_size: 3, trim: 1.68, kit: &KIT_FOLK, fill: false,
         drums: &[["x.......x.......", NONE, NONE, NONE, NONE, "..o...o...o...o.", NONE, "o...o...o...o...", NONE, NONE]],
-        bass: Bass::Pat(&TRI_BASS, &["1-------5-------", "1---5---1---5---"], 0),
+        bass: Bass::Pat(&TRI_BASS, &["1-------5-------", "1---5---1---5---"], 12),
         chords: Hits::Pat(&GUITAR, &["1.3.5.3.1.3.5.3.", "1.2.3.2.1.2.3.5."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &BELL, rhythms: R_EASY, lo: 72, hi: 93, rest: 0.3, hold: 1.0 },
         extra: Hits::Pat(&ORGAN, &["x---------------"], 0, 0.0), ..BASE
     },
     Style {
         id: "platformer", name: "Jump & Run", group: 8, blurb: "Bouncy swung hops, inspired by classic platform games.",
-        bpm: (100, 118), modes: &[MAJOR, MIXO], major: MAJ, minor: MIN, chord_size: 3, swing: 0.2, trim: 1.27, kit: &KIT_CHIP,
+        bpm: (100, 118), modes: &[MAJOR, MIXO], major: MAJ, minor: MIN, chord_size: 3, swing: 0.2, trim: 2.44, kit: &KIT_CHIP,
         drums: &[["x.....x.x.....x.", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&TRI_BASS, &["1.5.1.5.1.5.8.5.", "1..51..51..5.8.5"], 0),
+        bass: Bass::Pat(&TRI_BASS, &["1.5.1.5.1.5.8.5.", "1..51..51..5.8.5"], 12),
         chords: Hits::Pat(&SQ_ARP, &["..x...x...x...x.", "..x..x..x..x..x."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &PULSE_LEAD, rhythms: R_CHIP, lo: 69, hi: 91, rest: 0.2, hold: 0.7 },
         extra: Hits::None, ..BASE
     },
     Style {
         id: "kart", name: "Kart Racing", group: 8, blurb: "Upbeat racing funk with slapped bass and bright brass.",
-        bpm: (112, 128), modes: &[MIXO, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 4, trim: 1.04, kit: &KIT_POP, swing: 0.06,
+        bpm: (112, 128), modes: &[MIXO, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 4, trim: 1.53, kit: &KIT_POP, swing: 0.06,
         drums: &[["x..x..x...x..x..", "....x.......x...", "....x.......x...", "x.xxx.xxx.xxx.xx", "..x.......x.....", NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SLAP, &["1..1.1..5..1.8.1", "1.1.8.1.5.1.8.5."], 0),
+        bass: Bass::Pat(&BASS_SLAP, &["1..1.1..5..1.8.1", "1.1.8.1.5.1.8.5."], 12),
         chords: Hits::Pat(&CLAV, &["x..x..x...x..x..", "o.xo.xo.o.xo.x.."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &BRASS, rhythms: R_HOOK, lo: 66, hi: 88, rest: 0.25, hold: 0.8 },
         extra: Hits::Pat(&STAB, &["........x......."], 0, 0.0), ..BASE

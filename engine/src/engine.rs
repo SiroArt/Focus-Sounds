@@ -10,6 +10,7 @@ use crate::theory::*;
 pub const MAXF: usize = 512;
 const VOICES: usize = 64;
 const NLAYERS: usize = 5;
+const BASS_GAIN: f32 = 0.4;
 
 pub struct Engine {
     pub sr: f32,
@@ -442,7 +443,8 @@ impl Engine {
         let bright = 0.55 + 0.9 * self.energy;
         let v = &mut self.voices[idx];
         match ev.kind {
-            Kind::Note { patch, midi, dur } => v.start_note(patch, midi, ev.vel, dur * 60.0 / bpm, sr, bright, light, ev.layer, age),
+            // the bass is balanced by ear against the other layers: its raw patches carry most of the energy of a piece
+            Kind::Note { patch, midi, dur } => v.start_note(patch, midi, ev.vel * if ev.layer == L_BASS { BASS_GAIN } else { 1.0 }, dur * 60.0 / bpm, sr, bright, light, ev.layer, age),
             Kind::Hit { perc, pan } => v.start_perc(perc, ev.vel, sr, ev.layer, age, pan, 1.0),
         }
     }
@@ -499,7 +501,7 @@ impl Engine {
             mr *= trim;
             self.agc_pow += (0.5 * (ml * ml + mr * mr) - self.agc_pow) * agc_a;
             if self.agc_on && self.agc_pow > 0.001 {
-                let want = (0.146 / self.agc_pow.sqrt()).clamp(0.75, 1.35); // 0.146 x the default volume 0.65 = 0.095
+                let want = (0.146 / self.agc_pow.sqrt()).clamp(0.6, 1.8); // 0.146 x the default volume 0.65 = 0.095
                 self.agc_gain += (want - self.agc_gain) * agc_g;
             }
             ml *= self.agc_gain;

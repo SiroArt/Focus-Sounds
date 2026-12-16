@@ -48,7 +48,7 @@ patch!(FM_LEAD { osc: Fm, a: 0.01, d: 0.4, s: 0.6, r: 0.2, fm: 1.2, fmr: 2.0, fm
 patch!(VOICE_OOH { osc: Super, det: 6.0, a: 0.12, d: 0.4, s: 0.8, r: 0.3, lpf: 1400.0, q: 1.2, vib: 0.005, gain: 0.16, rev: 0.5 });
 // ---- basses
 patch!(SUB { osc: Sine, a: 0.01, d: 0.3, s: 0.95, r: 0.12, gain: 0.5, rev: 0.0 });
-patch!(SUB_PLUCK { osc: Sine, a: 0.006, d: 0.5, s: 0.5, r: 0.12, gain: 0.5, pen: 5.0, pdec: 0.02 });
+patch!(SUB_PLUCK { osc: Sine, a: 0.006, d: 0.5, s: 0.5, r: 0.12, gain: 0.4, pen: 5.0, pdec: 0.02 });
 patch!(TRI_BASS { osc: Tri, a: 0.004, d: 0.2, s: 0.95, r: 0.04, gain: 0.5, rev: 0.0 });
 patch!(BASS_SAW { osc: Saw, a: 0.005, d: 0.3, s: 0.6, r: 0.1, lpf: 420.0, q: 1.2, lpenv: 1.6, lpdec: 0.18, gain: 0.34, rev: 0.02 });
 patch!(BASS_ACID { osc: Saw, a: 0.004, d: 0.25, s: 0.4, r: 0.08, lpf: 330.0, q: 3.0, lpenv: 2.4, lpdec: 0.14, gain: 0.28, rev: 0.03 });
@@ -61,13 +61,13 @@ patch!(BASS_SYNTH { osc: Super, det: 6.0, a: 0.005, d: 0.3, s: 0.6, r: 0.1, lpf:
 patch!(TUBA { osc: Square, a: 0.02, d: 0.2, s: 0.8, r: 0.08, lpf: 480.0, lpenv: 0.8, lpdec: 0.1, gain: 0.34, rev: 0.12 });
 
 // ---- percussion
-perc!(KICK_SOFT { f0: 46.0, drop: 2.4, pdec: 0.03, tdec: 0.3, tone: 1.0, noise: 0.1, ndec: 0.01, lp: 2500.0, gain: 0.9 });
-perc!(KICK_LOFI { f0: 50.0, drop: 1.6, pdec: 0.035, tdec: 0.24, tone: 1.0, noise: 0.08, ndec: 0.012, lp: 1800.0, gain: 0.85 });
-perc!(KICK_808 { f0: 44.0, drop: 2.6, pdec: 0.04, tdec: 0.6, tone: 1.0, gain: 0.9 });
-perc!(KICK_HARD { f0: 52.0, drop: 3.6, pdec: 0.022, tdec: 0.28, tone: 1.0, noise: 0.14, ndec: 0.012, lp: 4000.0, gain: 0.85 });
-perc!(KICK_DEEP { f0: 41.0, drop: 2.8, pdec: 0.03, tdec: 0.4, tone: 1.0, noise: 0.06, ndec: 0.01, lp: 1500.0, gain: 0.9 });
+perc!(KICK_SOFT { f0: 46.0, drop: 2.4, pdec: 0.03, tdec: 0.3, tone: 1.0, noise: 0.1, ndec: 0.01, lp: 2500.0, gain: 0.54 });
+perc!(KICK_LOFI { f0: 50.0, drop: 1.6, pdec: 0.035, tdec: 0.24, tone: 1.0, noise: 0.08, ndec: 0.012, lp: 1800.0, gain: 0.51 });
+perc!(KICK_808 { f0: 44.0, drop: 2.6, pdec: 0.04, tdec: 0.6, tone: 1.0, gain: 0.54 });
+perc!(KICK_HARD { f0: 52.0, drop: 3.6, pdec: 0.022, tdec: 0.28, tone: 1.0, noise: 0.14, ndec: 0.012, lp: 4000.0, gain: 0.51 });
+perc!(KICK_DEEP { f0: 41.0, drop: 2.8, pdec: 0.03, tdec: 0.4, tone: 1.0, noise: 0.06, ndec: 0.01, lp: 1500.0, gain: 0.54 });
 perc!(KICK_CHIP { f0: 62.0, drop: 3.0, pdec: 0.03, tdec: 0.1, tone: 1.0, sq: true, gain: 0.5 });
-perc!(KICK_ACOUSTIC { f0: 64.0, drop: 1.6, pdec: 0.03, tdec: 0.22, tone: 0.9, noise: 0.18, ndec: 0.02, lp: 2200.0, gain: 0.8 });
+perc!(KICK_ACOUSTIC { f0: 64.0, drop: 1.6, pdec: 0.03, tdec: 0.22, tone: 0.9, noise: 0.18, ndec: 0.02, lp: 2200.0, gain: 0.48 });
 perc!(SNARE { f0: 190.0, drop: 0.4, pdec: 0.02, tdec: 0.09, tone: 0.35, noise: 0.6, ndec: 0.17, hp: 1200.0, lp: 9000.0, gain: 0.55, rev: 0.12 });
 perc!(SNARE_LOFI { f0: 175.0, drop: 0.3, pdec: 0.02, tdec: 0.1, tone: 0.4, noise: 0.5, ndec: 0.2, hp: 900.0, lp: 5500.0, gain: 0.5, rev: 0.1 });
 perc!(SNARE_GATED { f0: 200.0, drop: 0.3, pdec: 0.02, tdec: 0.12, tone: 0.4, noise: 0.8, ndec: 0.3, hp: 800.0, lp: 8000.0, gain: 0.5, rev: 0.4 });
