@@ -310,12 +310,12 @@ pub static STYLES: [Style; 31] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.3.5.3.1.3.5.3."], 0, 0.0), ..BASE
     },
     Style {
-        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats and a cold arp.",
+        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads and a cold arp.",
         bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------"], 0, 0.0),
-        melody: Mel { kind: MelKind::Sparse, patch: &GLASS, rhythms: &[], lo: 69, hi: 90, rest: 0.4, hold: 1.0 },
+        melody: NOMEL,
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.5.3.2.1.2.", "1..3..5.3..2..1.", "1.3.5.3.2.3.1.5.", "1.2.1.3.2.5.3.2."], 0, 0.0), ..BASE
     },
     Style {
