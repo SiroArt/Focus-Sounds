@@ -8,7 +8,7 @@ pub const NAMES: [&str; COUNT] = ["Voice Masker", "Pink Noise", "Brown Noise", "
 pub const HINTS: [&str; COUNT] = ["Shaped to the range of human speech. Best against calls.", "", "", "", "", "", "", "", "Gusts with a moving, whistling pitch", "", "Crackles only, no noise underneath", "No noise underneath"];
 
 /// Gain that brings each source to its nominal loudness at level 1 (measured by `cargo test calibrate -- --nocapture`).
-pub const CAL: [f32; COUNT] = [1.0; COUNT];
+pub const CAL: [f32; COUNT] = [0.66, 0.54, 0.70, 0.555, 0.32, 1.0, 1.35, 0.35, 0.7, 4.0, 1.8, 3.0];
 
 struct Wave {
     len: f32,

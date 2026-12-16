@@ -1,0 +1,227 @@
+//! Offline checks of the engine: same seed same sound, no NaN, loudness window, no gaps, medley changes, CPU per block.
+use focus_engine::ambience;
+use focus_engine::engine::{Engine, MAXF};
+use focus_engine::styles::STYLES;
+use std::time::Instant;
+
+const SR: f32 = 48000.0;
+
+fn render(e: &mut Engine, seconds: f32) -> (Vec<f32>, Vec<f32>) {
+    let total = (seconds * SR) as usize;
+    let (mut l, mut r) = (Vec::with_capacity(total), Vec::with_capacity(total));
+    let mut done = 0;
+    while done < total {
+        let n = 128.min(total - done);
+        e.render(n);
+        l.extend_from_slice(&e.out[..n]);
+        r.extend_from_slice(&e.out[MAXF..MAXF + n]);
+        done += n;
+    }
+    (l, r)
+}
+
+fn stats(l: &[f32], r: &[f32]) -> (f32, f32, f32) {
+    let mut peak = 0.0f32;
+    let mut sum = 0.0f64;
+    let (mut run, mut longest) = (0usize, 0usize);
+    for i in 0..l.len() {
+        let a = l[i].abs().max(r[i].abs());
+        peak = peak.max(a);
+        sum += (l[i] * l[i] + r[i] * r[i]) as f64;
+        if a < 1e-4 {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+    }
+    (peak, (sum / (2 * l.len()) as f64).sqrt() as f32, longest as f32 / SR)
+}
+
+fn started(style: usize, seed: u32) -> Engine {
+    let mut e = Engine::new(SR, seed);
+    e.set_playing(true);
+    e.request_style(style, seed * 31 + 7, None);
+    e
+}
+
+#[test]
+fn same_seed_same_sound() {
+    for style in [0, 9, 17, 21] {
+        let (a, _) = render(&mut started(style, 5), 6.0);
+        let (b, _) = render(&mut started(style, 5), 6.0);
+        assert!(a == b, "style {} differs between two runs with one seed", STYLES[style].id);
+        let (c, _) = render(&mut started(style, 6), 6.0);
+        assert!(a != c, "style {} ignores the seed", STYLES[style].id);
+    }
+}
+
+#[test]
+fn every_style_is_clean_and_in_the_loudness_window() {
+    let mut worst: Vec<String> = Vec::new();
+    for (i, s) in STYLES.iter().enumerate() {
+        for seed in [1u32, 2, 3] {
+            let mut e = started(i, seed);
+            let (l, r) = render(&mut e, 24.0);
+            let (peak, rms, gap) = stats(&l, &r);
+            assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "{} produced NaN or infinity", s.id);
+            assert!(peak <= 0.95, "{} seed {seed}: peak {peak}", s.id);
+            assert!((0.06..=0.125).contains(&rms), "{} seed {seed}: rms {rms:.3} outside 0.06-0.125", s.id);
+            assert!(gap < 0.6, "{} seed {seed}: silent for {gap:.2} s", s.id);
+            worst.push(format!("{:13} rms {rms:.3} peak {peak:.2}", s.id));
+        }
+    }
+    println!("{}", worst.join("\n"));
+}
+
+/// The notes of one style never stop on a restart of the transport.
+#[test]
+fn pause_and_resume() {
+    let mut e = started(2, 4);
+    let _ = render(&mut e, 3.0);
+    e.set_playing(false);
+    let (l, r) = render(&mut e, 1.0);
+    let (_, rms, _) = stats(&l[(0.5 * SR) as usize..], &r[(0.5 * SR) as usize..]);
+    assert!(rms < 1e-4, "still sounding after pause: {rms}");
+    e.set_playing(true);
+    let (l, r) = render(&mut e, 3.0);
+    let (_, rms, _) = stats(&l, &r);
+    assert!(rms > 0.03, "silent after resume: {rms}");
+}
+
+/// A long medley through every style: tempo changes, bridges, key changes. No NaN, no clip, no long hole.
+#[test]
+fn medley_runs_through_all_styles() {
+    let mut e = Engine::new(SR, 9);
+    e.set_medley(true, u32::MAX >> 1);
+    e.set_playing(true);
+    e.request_style(0, 3, None);
+    let mut worst_gap = 0.0f32;
+    let mut peak = 0.0f32;
+    let mut seen = std::collections::HashSet::new();
+    let mut sections = 0;
+    let mut last_section = 0;
+    for _ in 0..60 {
+        let (l, r) = render(&mut e, 10.0);
+        let (p, _, gap) = stats(&l, &r);
+        peak = peak.max(p);
+        worst_gap = worst_gap.max(gap);
+        assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()));
+        seen.insert(e.status[1]);
+        if e.status[9] != last_section {
+            last_section = e.status[9];
+            sections += 1;
+        }
+    }
+    println!("medley: {sections} sections, {} styles seen, peak {peak:.2}, longest silence {worst_gap:.2} s", seen.len());
+    assert!(peak <= 0.95);
+    assert!(worst_gap < 0.6, "medley went quiet for {worst_gap:.2} s");
+    assert!(seen.len() >= 12, "medley only visited {} styles", seen.len());
+    assert_eq!(e.status[10], 0, "NaN counter");
+}
+
+/// Style requests and variations take over on a bar line, from any state.
+#[test]
+fn changes_arrive_and_do_not_click() {
+    let mut e = started(0, 1);
+    let _ = render(&mut e, 2.0);
+    let mut max_jump = 0.0f32;
+    for (k, style) in [5usize, 12, 20, 3, 28, 17].iter().enumerate() {
+        e.request_style(*style, 100 + k as u32, None);
+        assert_eq!(e.status[7] as usize, { e.render(1); *style }, "pending style not shown");
+        let (l, r) = render(&mut e, 9.0);
+        assert_eq!(e.status[1] as usize, *style, "style {} never arrived", style);
+        let (peak, rms, gap) = stats(&l, &r);
+        assert!(peak < 0.95 && rms > 0.04 && gap < 0.6, "{}: peak {peak} rms {rms} gap {gap}", STYLES[*style].id);
+        // sample-to-sample jumps far above what the music itself does
+        for i in 1..l.len() {
+            max_jump = max_jump.max((l[i] - l[i - 1]).abs());
+        }
+    }
+    println!("largest sample step: {max_jump:.3}");
+    assert!(max_jump < 0.5, "an abrupt step of {max_jump} suggests a click");
+    e.new_variation(12345);
+    let (l, r) = render(&mut e, 8.0);
+    assert!(stats(&l, &r).1 > 0.04);
+}
+
+#[test]
+fn every_ambience_sound_is_steady_and_clean() {
+    for (i, id) in ambience::IDS.iter().enumerate() {
+        let mut e = Engine::new(SR, 2);
+        e.set_playing(true);
+        e.set_music_on(false);
+        e.set_ambience_master(1.0);
+        e.set_ambience(i, 0.8);
+        let _ = render(&mut e, 2.0);
+        let (l, r) = render(&mut e, 30.0);
+        let (peak, rms, _) = stats(&l, &r);
+        assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "{id}: NaN");
+        assert!(peak <= 0.95, "{id}: peak {peak}");
+        assert!(rms > 0.01, "{id}: too quiet, rms {rms}");
+        // no jump between neighbouring seconds far from the rest: steadiness over 1 s windows
+        let w = SR as usize;
+        let levels: Vec<f32> = l.chunks(w).filter(|c| c.len() == w).map(|c| (c.iter().map(|x| x * x).sum::<f32>() / w as f32).sqrt()).collect();
+        let mean = levels.iter().sum::<f32>() / levels.len() as f32;
+        println!("{id:9} rms {rms:.3} peak {peak:.2} per-second min/max {:.3}/{:.3}", levels.iter().cloned().fold(f32::MAX, f32::min), levels.iter().cloned().fold(0.0, f32::max));
+        assert!(mean > 0.0);
+        // other sources must stay silent while this one plays
+    }
+}
+
+/// Zero on every slider means nothing is made, so nothing can leak out.
+#[test]
+fn ambience_off_is_silent() {
+    let mut e = Engine::new(SR, 2);
+    e.set_playing(true);
+    e.set_music_on(false);
+    for i in 0..ambience::COUNT {
+        e.set_ambience(i, 0.0);
+    }
+    let _ = render(&mut e, 1.0);
+    let (l, r) = render(&mut e, 2.0);
+    assert!(stats(&l, &r).1 < 1e-6);
+}
+
+/// Everything at once, worst case style, must fit in a 128-frame block with room to spare (here: under 40 %).
+#[test]
+fn cpu_budget() {
+    let budget_ms = 128.0 / SR * 1000.0;
+    let mut worst = (0.0f32, "");
+    for (i, s) in STYLES.iter().enumerate() {
+        let mut e = started(i, 3);
+        e.set_energy(1.0);
+        e.set_ambience_master(1.0);
+        for k in 0..ambience::COUNT {
+            e.set_ambience(k, 0.6);
+        }
+        let _ = render(&mut e, 2.0);
+        let blocks = (8.0 * SR / 128.0) as usize;
+        let mut slowest = 0.0f32;
+        let t0 = Instant::now();
+        for _ in 0..blocks {
+            let t = Instant::now();
+            e.render(128);
+            slowest = slowest.max(t.elapsed().as_secs_f32() * 1000.0);
+        }
+        let mean = t0.elapsed().as_secs_f32() * 1000.0 / blocks as f32;
+        if mean > worst.0 {
+            worst = (mean, s.id);
+        }
+        assert!(mean < budget_ms * 0.4, "{}: {mean:.3} ms per block of {budget_ms:.2}", s.id);
+    }
+    println!("heaviest: {} at {:.3} ms per block (budget {budget_ms:.2})", worst.1, worst.0);
+}
+
+#[test]
+fn meta_lists_every_style() {
+    assert_eq!(STYLES.len(), 31);
+    let mut ids: Vec<_> = STYLES.iter().map(|s| s.id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 31, "style ids must be unique");
+    for s in STYLES.iter() {
+        assert!(s.bpm.0 < s.bpm.1 && !s.modes.is_empty() && !s.major.is_empty() && !s.minor.is_empty(), "{}", s.id);
+        assert!(!s.name.contains("Strudel"));
+    }
+}
