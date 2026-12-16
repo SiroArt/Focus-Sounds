@@ -5,6 +5,8 @@ use crate::styles::*;
 use crate::synth::{Patch, Perc};
 use crate::theory::*;
 
+/// highest melody note (MIDI)
+pub const MELODY_TOP: i32 = 81;
 pub const L_DRUMS: u8 = 0;
 pub const L_BASS: u8 = 1;
 pub const L_CHORDS: u8 = 2;
@@ -397,8 +399,10 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
     let bpb = st.bpb as f32;
     let base = 60 + sec.key as i32; // degree 0 near middle C
     let lead_pc = (sec.key as i32 + MODES[MINOR as usize][6]).rem_euclid(12);
+    // a high register is most of what makes a melody grating: keep it in the middle of the keyboard
+    let (lo, hi) = (mel.lo.min(mel.hi.min(MELODY_TOP) - 14).max(55), mel.hi.min(MELODY_TOP));
     let pitch = |off: i32| {
-        let mut m = fold(degree_to_midi(base - 12, sec.mode, c.degree + off), mel.lo, mel.hi);
+        let mut m = fold(degree_to_midi(base - 12, sec.mode, c.degree + off), lo, hi);
         // over the major V of a minor cadence the melody uses the leading tone too
         if sec.lead && c.degree.rem_euclid(7) == 4 && m.rem_euclid(12) == lead_pc {
             m += 1;

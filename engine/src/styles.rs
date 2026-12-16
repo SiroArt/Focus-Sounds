@@ -133,7 +133,7 @@ pub static STYLES: [Style; 31] = [
         bass: Bass::Pat(&SUB, &["1--..-5-1--...8.", "1-----..1-5-....", "1--.1-.51-----.."], 0),
         chords: Hits::Pat(&EP, &["x--------.o.....", "x-----o.......x-", "x.....--o...x---"], 0, 0.04),
         melody: Mel { kind: MelKind::Motif, patch: &PLUCK_SOFT, rhythms: R_EASY, lo: 66, hi: 84, rest: 0.25, hold: 0.9 },
-        extra: Hits::Bells(&BELL, 1.2, 76, 96), ..BASE
+        extra: Hits::None, ..BASE
     },
     Style {
         id: "ambient", name: "Deep Ambient", group: 0, blurb: "No drums. Slow pads that barely move.",
@@ -310,12 +310,12 @@ pub static STYLES: [Style; 31] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.3.5.3.1.3.5.3."], 0, 0.0), ..BASE
     },
     Style {
-        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads and a cold arp.",
+        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
         bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------"], 0, 0.0),
-        melody: NOMEL,
+        melody: Mel { kind: MelKind::Motif, patch: &SOFT_LEAD, rhythms: R_SLOW, lo: 62, hi: 80, rest: 0.3, hold: 1.0 },
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.5.3.2.1.2.", "1..3..5.3..2..1.", "1.3.5.3.2.3.1.5.", "1.2.1.3.2.5.3.2."], 0, 0.0), ..BASE
     },
     Style {

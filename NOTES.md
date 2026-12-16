@@ -51,6 +51,10 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   the relative key unless the mode flips. Melody: beats and long notes sit on chord tones; every section bends its
   rhythm; sparse styles place their notes per section; arp lines in `extra` are reversed or rotated per section.
   The delay time glides (50 ms) instead of jumping. `cargo run --release --example similar` shows how alike variants are.
+- 2.0.4: every style has a melody layer, and it is a layer behind the others: notes stay in MIDI 55-81, the engine plays
+  it quieter (`MELODY_GAIN`), darker (`MELODY_BRIGHT`, `MELODY_LPF`, `Voice::soften`). The random bell pings of Lo-Fi
+  (`Hits::Bells`) are gone. `cargo run --release --example melody_bright` solos the melody and prints its share of
+  energy above 2 kHz (mean over styles fell from about 40% to 31%).
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

@@ -358,3 +358,25 @@ fn chord_progressions_use_natural_chords() {
         }
     }
 }
+
+#[test]
+fn every_style_has_a_soft_melody_in_the_middle_register() {
+    use focus_engine::compose::*;
+    use focus_engine::styles::MelKind;
+    for (si, st) in STYLES.iter().enumerate() {
+        assert!(!matches!(st.melody.kind, MelKind::None), "{} has no melody layer", st.id);
+        let sec = Section::new(si, 4242, 0, st.modes[0], 100.0);
+        let mut ev = Vec::new();
+        let mut notes = 0;
+        for bar in 0..sec.bars * 2 {
+            gen_bar(&sec, bar % sec.bars, 0.45, None, false, &mut ev);
+            for e in ev.iter().filter(|e| e.layer == L_MELODY) {
+                if let Kind::Note { midi, .. } = e.kind {
+                    notes += 1;
+                    assert!(midi >= 55.0 && midi <= MELODY_TOP as f32 + 1.0, "{}: melody note {} outside the middle register", st.id, midi);
+                }
+            }
+        }
+        assert!(notes > 0, "{}: melody never plays", st.id);
+    }
+}

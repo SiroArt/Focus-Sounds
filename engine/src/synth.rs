@@ -299,6 +299,14 @@ impl Voice {
         self.level = 0.0;
     }
 
+    /// The melody sits behind the rest: darker, rounder and a little wetter than the patch says.
+    pub fn soften(&mut self, lpf_cap: f32) {
+        self.p.lpf = if self.p.lpf > 0.0 { self.p.lpf.min(lpf_cap) } else { lpf_cap };
+        self.p.q = self.p.q.min(0.8);
+        self.p.lpenv *= 0.6;
+        self.p.rev = (self.p.rev + 0.08).min(0.7);
+    }
+
     /// Let the note die away within `s` seconds (used when the music changes).
     pub fn quick_release(&mut self, s: f32, sr: f32) {
         if self.active {

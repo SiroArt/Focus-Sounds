@@ -10,6 +10,10 @@ use crate::theory::*;
 pub const MAXF: usize = 512;
 const VOICES: usize = 64;
 const NLAYERS: usize = 5;
+/// The melody is a layer behind, not a lead: a little quieter, darker, lower
+const MELODY_GAIN: f32 = 0.85;
+const MELODY_BRIGHT: f32 = 0.75;
+const MELODY_LPF: f32 = 2800.0;
 const BASS_GAIN: f32 = 0.4;
 
 pub struct Engine {
@@ -454,7 +458,14 @@ impl Engine {
         let v = &mut self.voices[idx];
         match ev.kind {
             // the bass is balanced by ear against the other layers: its raw patches carry most of the energy of a piece
-            Kind::Note { patch, midi, dur } => v.start_note(patch, midi, ev.vel * if ev.layer == L_BASS { BASS_GAIN } else { 1.0 }, dur * 60.0 / bpm, sr, bright, light, ev.layer, age),
+            Kind::Note { patch, midi, dur } => {
+                let mel = ev.layer == L_MELODY;
+                let vel = ev.vel * if ev.layer == L_BASS { BASS_GAIN } else if mel { MELODY_GAIN } else { 1.0 };
+                v.start_note(patch, midi, vel, dur * 60.0 / bpm, sr, if mel { bright * MELODY_BRIGHT } else { bright }, light, ev.layer, age);
+                if mel {
+                    v.soften(MELODY_LPF);
+                }
+            }
             Kind::Hit { perc, pan } => v.start_perc(perc, ev.vel, sr, ev.layer, age, pan, 1.0),
         }
     }
