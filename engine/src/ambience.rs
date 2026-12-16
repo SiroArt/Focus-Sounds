@@ -21,7 +21,6 @@ struct Crackle {
     f1: Svf,
     env: f32,
     k: f32,
-    amp: f32,
     freq: f32,
     pan: f32,
     n: u32,
@@ -71,7 +70,6 @@ pub struct Ambience {
     c: [[SvfCoef; 4]; 6],
     wave: Wave,
     deep: [Brown; 2],
-    foam: [Pink; 2],
     fan_ph: f32,
     fan_wob: f32,
     // wind
@@ -88,7 +86,6 @@ pub struct Ambience {
     st_t: [f32; 3],
     bloop: [[f32; 3]; 3], // phase, freq, env
     // rain
-    rain_svf: [Svf; 2],
     rain_lfo: f32,
     drops: [Crackle; 10],
     // fire
@@ -103,7 +100,7 @@ pub struct Ambience {
 }
 
 fn crackle() -> Crackle {
-    Crackle { on: false, f1: Svf::default(), env: 0.0, k: 0.0, amp: 0.0, freq: 2000.0, pan: 0.0, n: 0 }
+    Crackle { on: false, f1: Svf::default(), env: 0.0, k: 0.0, freq: 2000.0, pan: 0.0, n: 0 }
 }
 
 impl Ambience {
@@ -140,7 +137,6 @@ impl Ambience {
             c: [[SvfCoef::default(); 4]; 6],
             wave: Wave { len: 8.0, x: 0.0, size: 0.8 },
             deep: [Brown::default(); 2],
-            foam: [Pink::default(); 2],
             fan_ph: 0.0,
             fan_wob: 0.0,
             gust: 0.3,
@@ -154,7 +150,6 @@ impl Ambience {
             st_f: [700.0, 1300.0, 2100.0],
             st_t: [700.0, 1300.0, 2100.0],
             bloop: [[0.0; 3]; 3],
-            rain_svf: [Svf::default(); 2],
             rain_lfo: 0.0,
             drops: [crackle(), crackle(), crackle(), crackle(), crackle(), crackle(), crackle(), crackle(), crackle(), crackle()],
             crackles: std::array::from_fn(|_| crackle()),
@@ -478,11 +473,11 @@ impl Ambience {
             let busy = 0.6 + 0.4 * sine(self.flutter);
             let p_small = 38.0 * busy / sr;
             let p_big = 0.9 / sr;
-            let mut spawn = |amp: f32, dec: f32, f: f32, this: &mut Self| {
+            let spawn = |amp: f32, dec: f32, f: f32, this: &mut Self| {
                 let pan = this.rng.range(-0.7, 0.7);
                 let kk = (-1.0 / (dec * sr)).exp();
                 if let Some(c) = this.crackles.iter_mut().find(|c| !c.on) {
-                    *c = Crackle { on: true, f1: Svf::default(), env: amp, k: kk, amp, freq: f, pan, n: 0 };
+                    *c = Crackle { on: true, f1: Svf::default(), env: amp, k: kk, freq: f, pan, n: 0 };
                 }
             };
             if self.noise[2].unit() < p_small {

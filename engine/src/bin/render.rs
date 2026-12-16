@@ -65,6 +65,7 @@ fn main() {
             let mut acc = 0.0;
             for seed in 1..=3u32 {
                 let mut e = Engine::new(sr, seed);
+                e.agc_on = false;
                 e.set_playing(true);
                 e.request_style(i, seed * 977, None);
                 let (l, r) = run(&mut e, 20.0, sr);

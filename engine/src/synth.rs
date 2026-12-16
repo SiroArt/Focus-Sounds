@@ -107,6 +107,9 @@ pub const D: Perc = Perc {
     sq: false,
 };
 
+/// A note is switched off once it is about 48 dB below where it began: nothing is heard, and the voice is free again.
+const END: f32 = 4e-3;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Stage {
     Att,
@@ -262,9 +265,9 @@ impl Voice {
         self.d = *d;
         self.vel = vel;
         self.freq = d.f0 * tone_scale;
-        self.te = 1.0;
+        self.te = if d.tone > 0.0 { 1.0 } else { 0.0 };
         self.tk = (-1.0 / (d.tdec.max(0.003) * sr * 0.3)).exp();
-        self.ne = 1.0;
+        self.ne = if d.noise > 0.0 { 1.0 } else { 0.0 };
         self.nk = (-1.0 / (d.ndec.max(0.003) * sr * 0.3)).exp();
         self.pe = 1.0;
         self.pk = (-1.0 / (d.pdec.max(0.002) * sr)).exp();
@@ -273,6 +276,8 @@ impl Voice {
         self.gr = r;
         self.rev = d.rev;
         self.dly = 0.0;
+        self.c1 = if d.bp > 0.0 { SvfCoef::new(d.bp, 2.5, sr) } else { SvfCoef::new(if d.hp > 0.0 { d.hp } else { 20.0 }, 0.7, sr) };
+        self.c2 = SvfCoef::new(if d.lp > 0.0 { d.lp } else { 18000.0 }, 0.7, sr);
         self.burst_left = d.bursts.saturating_sub(1);
         self.burst_in = (0.011 * sr) as i32;
         self.ph[0] = 0.0;
@@ -344,13 +349,6 @@ impl Voice {
                     self.te *= self.tk;
                 }
                 if d.noise > 0.0 {
-                    if (self.n & 15) == 0 {
-                        coef1 = SvfCoef::new(if d.hp > 0.0 { d.hp } else { 20.0 }, 0.7, sr);
-                        coef2 = SvfCoef::new(if d.lp > 0.0 { d.lp } else { 18000.0 }, 0.7, sr);
-                        if d.bp > 0.0 {
-                            coef1 = SvfCoef::new(d.bp, 2.5, sr);
-                        }
-                    }
                     let w = self.noise.next();
                     let x = if d.bp > 0.0 { self.f1.band(&coef1, w) * 1.8 } else if d.hp > 0.0 { self.f1.high(&coef1, w) } else { w };
                     let x = if d.lp > 0.0 { self.f2.low(&coef2, x) } else { x };
@@ -367,7 +365,7 @@ impl Voice {
                 }
                 let env = (self.n as f32 / (0.0012 * sr)).min(1.0); // ~1 ms ramp, no click
                 out = s * env * d.gain * self.vel;
-                if self.te < 1e-4 && self.ne < 1e-4 {
+                if self.te < END && self.ne < END {
                     self.active = false;
                 }
                 self.lvl = self.te.max(self.ne);
@@ -386,7 +384,7 @@ impl Voice {
                     }
                     Stage::Rel => {
                         self.lvl *= self.rk;
-                        if self.lvl < 1e-4 {
+                        if self.lvl < END {
                             self.lvl = 0.0;
                             self.stage = Stage::Off;
                         }
@@ -399,7 +397,7 @@ impl Voice {
                         self.stage = Stage::Rel;
                     }
                 }
-                if self.stage == Stage::Dec && p.s < 1e-3 && self.lvl < 1e-4 {
+                if self.stage == Stage::Dec && p.s < 1e-3 && self.lvl < END {
                     self.stage = Stage::Off;
                 }
                 if self.stage == Stage::Off {
@@ -471,7 +469,7 @@ impl Voice {
                 };
                 // filters, updated every 16 samples
                 if p.lpf > 0.0 {
-                    if (self.n & 15) == 0 {
+                    if (self.n & 15) == 0 && (p.lpenv != 0.0 || self.n == 0) {
                         let fc = p.lpf * self.bright * (p.lpenv * self.fe).exp2();
                         coef1 = SvfCoef::new(fc, p.q, sr);
                     }

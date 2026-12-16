@@ -4,59 +4,70 @@
 
 Static website that makes noise, nature sounds and endless music **on your computer**, to cover
 colleagues' calls while you work. No streams, no audio files, no requests to other sites.
-Built with HTML, CSS, JavaScript, Web Audio and [Strudel](https://strudel.cc/).
+
+**Version 2** is a rewrite: the whole audio engine (synthesis, composition, medley, noise and nature) is
+written in **Rust** and runs as **WebAssembly** inside an AudioWorklet, on the browser's audio thread. The page
+(HTML, CSS, JavaScript) only shows buttons and passes settings in. Version 1 (JavaScript and Strudel) is kept
+on the branch `v1` and the tag `v1.1.1`.
 
 ## Use it
 
     ./start.sh                      # opens it in a Chromium window
 
-or double-click `dist-single/index.html`. To host it, upload the folder `dist/` to any static host.
+or double-click `dist-single/index.html` (works from `file://`, no server). To host it, upload the folder `dist/`
+to any static host. It works in Chrome, Edge and other Chromium browsers; Firefox and Safari should work too.
 
 - **Scenes** (top row) are one-click set-ups. "Block out calls" is the one for noisy colleagues.
 - **Voice Masker** is noise shaped to the speech range; it hides talking better than music does.
 - **Music**: pick a style, or turn on **Medley** to move through the ticked styles in related keys.
-- **New variation** composes another piece. **Save** keeps one you like.
-- **Beat pad** replaces the drums with your own. **Strudel code** shows what is playing; edit and run it.
+- **New variation** composes another piece. **Save** keeps one you like (same seed, key and tempo).
+- **Beat pad** replaces the drums with your own.
+- **Light mode** (key Z) lowers the sound quality for less CPU.
 - Fully usable from the keyboard: press **H** for the list. Space play/pause, 1-8 scenes, J/K style, arrows volume.
 
-**Install / offline:** the hosted page is a PWA. Use the browser's "Install" button (address bar or menu); after the first
-visit it starts without network, too. The version (`v1.1.0`) is shown bottom right: if it is not the latest, reload with
-Ctrl+Shift+R. The double-click file `dist-single/index.html` has no offline cache (it needs none).
+**Install / offline:** the hosted page is a PWA. Use the browser's "Install" button; after the first visit it starts
+without network, too. The version (`v2.0.0`) is shown bottom right: if it is not the latest, reload with Ctrl+Shift+R.
 
 Open it once and click something: browsers only allow sound after a click.
 
+## How it is built
+
+    engine/   Rust crate (cdylib + rlib): synth voices, 31 styles, composer, medley, 12 noise/nature sounds, limiter
+    web/      page: app.js (view, keys, saved state), audio.js (loads the engine), worklet.js (audio thread), ui/
+    scripts/  wasm.mjs builds the engine for the browser
+    test/     browser tests (puppeteer + Chromium) and a CPU test of the WebAssembly build
+    engine/tests/engine.rs   offline engine tests
+
+The engine has no dependencies and no wasm-bindgen: a dozen plain C-ABI functions (`engine/src/api.rs`). The page
+asks the engine for its list of styles and sounds, so nothing is listed twice. Everything is deterministic: one
+seed gives one piece. The same code renders WAV files natively for tests and listening.
+
 ## Develop
 
+Needs Rust with the `wasm32-unknown-unknown` target, Node 24+ and Chromium.
+
     npm install
-    npm run dev       # live editing
-    npm run build     # dist/ (hosting) and dist-single/ (double-click)
-    npm test          # noise check, per-genre audio render check, browser UI test, stall test, transition sweep, offline/PWA test
+    npm run dev            # builds the engine, then live editing
+    npm run build          # dist/ (hosting) and dist-single/ (double-click)
+    npm run test:engine    # cargo tests: loudness, clipping, clicks, determinism, medley, voice pool, CPU
+    npm test               # all of it, plus browser tests, file:// test, offline test
+    node test/wasm-cpu.mjs # time the WebAssembly build per audio block
+    V1_DIST=<folder with the V1 build> node test/pwa.mjs   # upgrade test from V1's service worker
 
-The UI test needs `/usr/bin/chromium`. `node test/harness.mjs --wav` also writes sample WAVs (every style and
-a few medley changes) to `listening/`, plus a WAV and a
-spectrogram per genre to `test/out/`.
+    cd engine && cargo run --release --bin render -- ../listening      # a WAV per style
+    cargo run --release --bin render -- --amb ../listening-amb         # a WAV per noise/nature sound
 
-- `src/engine/` composition engine, medley conductor, noise generator
-- `src/genres/` one file per family; `CONTRACT.md` says how to add one
-- `src/ui/`, `src/main.js` interface
+Adding a style: one entry in `engine/src/styles.rs` (a kit, drum grids, bass/chord patterns, a melody rule, sounds from
+`engine/src/patches.rs`), then `cargo run --release --bin render -- --calib` to set its `trim`.
 
 ## Website deployment
 
 [GitHub Pages](https://siroart.github.io/Focus-Sounds/) serves the website for free. The workflow in
-`.github/workflows/pages.yml` builds `dist/` and publishes it whenever `main` changes. To deploy a
-change, commit it and run `git push origin main`. No build output or hosting credentials need to be
-committed; GitHub Actions handles both. The repository's **Settings → Pages** source is **GitHub Actions**.
+`.github/workflows/pages.yml` installs Rust, builds the engine and the site, and publishes `dist/` whenever `main`
+changes. The repository's **Settings → Pages** source is **GitHub Actions**.
 
 ## Licence
 
-Built on [Strudel](https://strudel.cc/) ([source and licence](https://codeberg.org/uzu/strudel)),
-which is free/open-source software under **AGPL-3.0-or-later**. This project is therefore also
-licensed under **AGPL-3.0-or-later**; the complete licence is in [LICENSE](LICENSE).
-
-The published site links to this repository, making the corresponding source available to its users.
-When distributing modified versions, retain the licence and copyright notices, state the changes and
-their dates, and provide the modified source under the same licence. See the
-[Strudel integration guidance](https://strudel.cc/technical-manual/project-start/) and the licence
-for the exact terms.
-
-All music is generated; the game-style genres imitate a style, not any existing tune.
+This project is licensed under **AGPL-3.0-or-later**; the complete licence is in [LICENSE](LICENSE). V1 was built
+on [Strudel](https://strudel.cc/), which is AGPL; V2 does not use Strudel code but keeps the same licence. The
+published site links to this repository, making the corresponding source available to its users.

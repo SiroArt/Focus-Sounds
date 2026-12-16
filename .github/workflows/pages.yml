@@ -25,8 +25,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Set up Rust for WebAssembly
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          rustc --version
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: rust-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/Cargo.toml') }}
       - name: Install dependencies
         run: npm ci
+      - name: Test the engine
+        run: cargo test --release --manifest-path engine/Cargo.toml --test engine meta_lists_every_style
       - name: Build the site
         run: npm run build
       - name: Upload the site

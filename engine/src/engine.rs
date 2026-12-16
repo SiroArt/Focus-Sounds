@@ -22,6 +22,8 @@ pub struct Engine {
     soft: [Svf; 2],
     agc_pow: f32,
     agc_gain: f32,
+    /// the slow levelling of the music; switched off only to measure a style's raw loudness
+    pub agc_on: bool,
     open: [Svf; 2],
     dl: Vec<f32>,
     dr: Vec<f32>,
@@ -67,6 +69,7 @@ pub struct Engine {
     section_count: u32,
     nan_count: u32,
     clip_count: u32,
+    steals: u32,
     peak: f32,
     blocks: u32,
 }
@@ -90,6 +93,7 @@ impl Engine {
             soft: [Svf::default(); 2],
             agc_pow: 0.01,
             agc_gain: 1.0,
+            agc_on: true,
             open: [Svf::default(); 2],
             dl: vec![0.0; MAXF],
             dr: vec![0.0; MAXF],
@@ -131,6 +135,7 @@ impl Engine {
             section_count: 0,
             nan_count: 0,
             clip_count: 0,
+            steals: 0,
             peak: 0.0,
             blocks: 0,
         };
@@ -285,14 +290,6 @@ impl Engine {
         }
     }
 
-    fn pad_ref(&self) -> Option<&Pad> {
-        if self.pad_on {
-            Some(&self.pad)
-        } else {
-            None
-        }
-    }
-
     fn regen_bar(&mut self) {
         let mut evs = std::mem::take(&mut self.evs);
         let pad = if self.pad_on { Some(Pad { rows: self.pad.rows }) } else { None };
@@ -420,6 +417,7 @@ impl Engine {
         if let Some(i) = self.voices.iter().take(cap).position(|v| !v.active) {
             return i;
         }
+        self.steals += 1;
         let mut best = 0;
         let mut lv = f32::MAX;
         for (i, v) in self.voices.iter().enumerate().take(cap) {
@@ -500,7 +498,7 @@ impl Engine {
             ml *= trim;
             mr *= trim;
             self.agc_pow += (0.5 * (ml * ml + mr * mr) - self.agc_pow) * agc_a;
-            if self.agc_pow > 0.001 {
+            if self.agc_on && self.agc_pow > 0.001 {
                 let want = (0.146 / self.agc_pow.sqrt()).clamp(0.75, 1.35); // 0.146 x the default volume 0.65 = 0.095
                 self.agc_gain += (want - self.agc_gain) * agc_g;
             }
@@ -590,6 +588,10 @@ impl Engine {
         s[14] = self.lim.reduction.to_bits();
         s[15] = self.blocks;
         s[16] = self.voices.iter().filter(|v| v.active).count() as u32;
+        s[17] = self.steals;
+        for l in 0..5 {
+            s[18 + l] = self.voices.iter().filter(|v| v.active && v.layer as usize == l).count() as u32;
+        }
         self.peak *= 0.9;
         self.lim.reduction *= 0.95;
     }

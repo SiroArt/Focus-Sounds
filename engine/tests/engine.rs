@@ -38,6 +38,11 @@ fn stats(l: &[f32], r: &[f32]) -> (f32, f32, f32) {
     (peak, (sum / (2 * l.len()) as f64).sqrt() as f32, longest as f32 / SR)
 }
 
+/// Largest second difference: a jump the music itself would never make (a click) shows up as a spike.
+fn spike(l: &[f32]) -> f32 {
+    (2..l.len()).map(|i| (l[i] - 2.0 * l[i - 1] + l[i - 2]).abs()).fold(0.0, f32::max)
+}
+
 fn started(style: usize, seed: u32) -> Engine {
     let mut e = Engine::new(SR, seed);
     e.set_playing(true);
@@ -74,10 +79,14 @@ fn every_style_is_clean_and_in_the_loudness_window() {
             if !(0.075..=0.115).contains(&rms) {
                 bad.push(format!("{} seed {seed}: rms {rms:.3} outside 0.075-0.115", s.id));
             }
+            let sp = spike(&l).max(spike(&r));
+            if sp > 0.35 {
+                bad.push(format!("{} seed {seed}: click-like spike {sp:.2}", s.id));
+            }
             if gap >= 0.6 {
                 bad.push(format!("{} seed {seed}: silent for {gap:.2} s", s.id));
             }
-            worst.push(format!("{:13} rms {rms:.3} peak {peak:.2}", s.id));
+            worst.push(format!("{:13} rms {rms:.3} peak {peak:.2} spike {sp:.2}", s.id));
         }
     }
     println!("{}", worst.join("\n"));
@@ -219,6 +228,7 @@ fn cpu_budget() {
         if mean > worst.0 {
             worst = (mean, s.id);
         }
+        assert_eq!(e.status[17], 0, "{}: the voice pool ran out and notes were cut", s.id);
         assert!(mean < budget_ms * 0.4, "{}: {mean:.3} ms per block of {budget_ms:.2}", s.id);
     }
     println!("heaviest: {} at {:.3} ms per block (budget {budget_ms:.2})", worst.1, worst.0);
