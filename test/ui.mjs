@@ -62,6 +62,17 @@ check((await text('h2')) === 'Lo-Fi Focus', 'title shows the style');
 check(/bpm · seed \d+/.test(await text('p.sub')), `sub line: ${await text('p.sub')}`);
 check((await page.$$eval('.bars i', (b) => b.length)) === 8, 'eight bar markers');
 
+// hidden tab: the user works in other windows
+const other = await browser.newPage();
+await other.bringToFront();
+const h0 = await status();
+await sleep(6000);
+const h1 = await status();
+check(h1[15] - h0[15] > 1000, `keeps rendering while the tab is hidden (${h1[15] - h0[15]} blocks in 6 s)`);
+check((await audible(1000)).rms > 0.03, 'still audible when hidden');
+await other.close();
+await page.bringToFront();
+
 // the display follows the engine
 const s0 = await status();
 await sleep(4000);

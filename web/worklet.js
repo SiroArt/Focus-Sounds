@@ -19,9 +19,16 @@ class FocusEngine extends AudioWorkletProcessor {
     const out = outputs[0];
     const n = out[0].length;
     const ptr = this.x.fs_render(n);
+    // the views are rebuilt only when the engine's memory moved (it can grow while composing), not on every block
     const mem = this.x.memory.buffer;
-    const l = new Float32Array(mem, ptr, n);
-    const r = new Float32Array(mem, ptr + this.max * 4, n);
+    if (mem !== this.mem || ptr !== this.ptr) {
+      this.mem = mem;
+      this.ptr = ptr;
+      this.views = [new Float32Array(mem, ptr, this.max), new Float32Array(mem, ptr + this.max * 4, this.max)];
+      this.statusView = new Uint32Array(mem, this.x.fs_status(), 24);
+    }
+    const l = this.views[0].subarray(0, n);
+    const r = this.views[1].subarray(0, n);
     out[0].set(l);
     if (out[1]) out[1].set(r);
     if (this.capture) {
@@ -41,7 +48,7 @@ class FocusEngine extends AudioWorkletProcessor {
       }
     }
     if (++this.blocks % 12 === 0) {
-      this.port.postMessage({ t: 'status', s: new Uint32Array(mem, this.x.fs_status(), 24).slice() });
+      this.port.postMessage({ t: 'status', s: this.statusView.slice() });
     }
     return true;
   }

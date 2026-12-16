@@ -15,7 +15,7 @@ on the branch `v1` and the tag `v1.1.1`.
     ./start.sh                      # opens it in a Chromium window
 
 or double-click `dist-single/index.html` (works from `file://`, no server). To host it, upload the folder `dist/`
-to any static host. It works in Chrome, Edge and other Chromium browsers; Firefox and Safari should work too.
+to any static host. Tested in Chromium (the engine and page use only standard WebAssembly and AudioWorklet, so Chrome and Edge should behave the same; not tried in Edge here). If WebAssembly is switched off by policy, the page says so.
 
 - **Scenes** (top row) are one-click set-ups. "Block out calls" is the one for noisy colleagues.
 - **Voice Masker** is noise shaped to the speech range; it hides talking better than music does.

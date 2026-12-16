@@ -38,3 +38,10 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
 - Memory rules from V1 that still hold: Reset never touches noise/nature; nature sounds carry no noise bed
   (fire = crackles, crickets = chirps only); wind has gusts and a whistling pitch; no external requests.
 - The engine is AGPL-3.0-or-later like the rest.
+
+## Test helpers outside the repo
+
+- `V1_DIST=<folder>` for `test/pwa.mjs`: a build of V1 (`git worktree add ../fs-v1-build v1 && cd ../fs-v1-build && npm ci && npx vite build`).
+- `test/nowasm.mjs` starts Chromium with WebAssembly switched off and expects the "cannot start here" message.
+- If Edge shows nothing on a work PC: Edge's "Enhance your security on the web" can turn the JIT off for unfamiliar sites;
+  add the site as an exception under Settings → Privacy → Enhance your security.
