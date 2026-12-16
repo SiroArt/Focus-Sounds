@@ -38,9 +38,11 @@ pub struct Chord {
     pub root: i32,
     pub notes: [i32; 5],
     pub n: usize,
+    /// a chord borrowed from another key (a secondary dominant): the melody gives way to its notes
+    pub borrowed: bool,
 }
 
-fn voice_near(m: i32, center: i32) -> i32 {
+pub fn voice_near(m: i32, center: i32) -> i32 {
     let mut m = m;
     while m - center > 6 {
         m -= 12;
@@ -70,7 +72,7 @@ pub fn build_chords(key: u8, mode: u8, progression: &[u8], bars: usize, size: us
         if root > 47 {
             root -= 12;
         }
-        out.push(Chord { degree, root, notes, n: size });
+        out.push(Chord { degree, root, notes, n: size, borrowed: false });
     }
 }
 

@@ -68,6 +68,14 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   motif and one rhythm (a thread through the variants). `cargo run --release --example morph_wav -- house lofi out.wav`
   renders a hand-over and prints where it starts and arrives; `arc_level` checks that the levelling does not flatten the
   melody arc. In medley a style now lasts 24 bars, about half of them hand-over.
+- 2.1.1: Cartoon Collectathon is back to V1's manner (late-90s cartoon platformer, Banjo-Kazooie-like): swung 12-step grid,
+  tuba oom-pah on one and three with a half-step walk into the next chord, clarinet "pah" after the beat, banjo rolls
+  (from energy 0.15), the tune passed to the next instrument every pass (kazoo and clarinet an octave down, marimba, steel
+  drum, flute), swung pickups that slide up by a half step, a borrowed V7 of the next chord once per phrase, and the mode
+  picks the "world" (phrygian dominant = desert toms, harmonic minor = spooky woodblock; major/mixolydian = pastoral,
+  tropical or snowy sleigh bells). `Style::toon` and `Style::leads` carry this. Still missing from V1: organ lead and
+  organ pah for the spooky world, glockenspiel for the snowy world, the mallets layer, per-world band order.
+  Styles with different step grids (16 vs 12) do not overlap in a hand-over.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

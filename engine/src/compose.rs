@@ -47,6 +47,8 @@ pub struct Section {
     pub lead: bool,
     /// the melody takes part in this pass (the engine lets it come and go: see `Engine::melody_pass`)
     pub melody: bool,
+    /// how many passes have been played since the start (the cartoon style passes its tune to the next instrument)
+    pub pass: usize,
 }
 
 impl Section {
@@ -58,6 +60,26 @@ impl Section {
         let bars = st.bars as usize;
         let mut chords = Vec::with_capacity(bars);
         build_chords(key, mode, prog, bars, st.chord_size as usize, st.chord_center, &mut chords);
+        if st.toon && matches!(mode, MAJOR | MIXO) {
+            // the cartoon band borrows a V7 of the next chord at one spot of each four-bar phrase
+            let spot = 1 + rng.int(2) as usize;
+            let mut i = spot;
+            while i + 1 < chords.len() {
+                if (i > 4 || rng.chance(0.7)) && chords[i + 1].degree.rem_euclid(7) != 0 {
+                    let mut root = chords[i + 1].root + 7;
+                    if root > 47 {
+                        root -= 12;
+                    }
+                    let mut notes = [0i32; 5];
+                    for (k, off) in [12, 16, 22].iter().enumerate() {
+                        notes[k] = voice_near(root + off, st.chord_center);
+                    }
+                    notes[..3].sort();
+                    chords[i] = Chord { degree: chords[i + 1].degree, root, notes, n: 3, borrowed: true };
+                }
+                i += 4;
+            }
+        }
         let lead = st.group == 1 && mode == MINOR;
         if lead {
             let leading_pc = (key as i32 + MODES[MINOR as usize][6]).rem_euclid(12);
@@ -94,13 +116,19 @@ impl Section {
             chords,
             motif,
             rh,
-            dv: rng.int(8) as usize,
+            dv: match (st.toon, mode) {
+                (true, PHRYGDOM) => 3,
+                (true, HARM) => 4,
+                (true, _) => rng.int(3) as usize,
+                _ => rng.int(8) as usize,
+            },
             bv: rng.int(8) as usize,
             cv: rng.int(8) as usize,
             xv: rng.int(8) as usize,
             morph: None,
             lead,
             melody: true,
+            pass: 0,
         }
     }
 
@@ -127,7 +155,7 @@ impl Section {
         b.lead = self.lead && stb.group == 1;
         b.morph = None;
         // layers: drums bass chords melody extra. Phrases are four bars: the melody changes hands on a phrase line.
-        let (a_end, b_start) = if sta.bpb == stb.bpb {
+        let (a_end, b_start) = if sta.bpb == stb.bpb && sta.steps == stb.steps {
             let at = |k: usize| (n * k / 8).clamp(1, n - 1);
             let mel = if n >= 8 { n / 2 / 4 * 4 } else { (n / 2).max(1) };
             let sw = [n - 1, at(6), at(5), mel, at(2)];
@@ -187,7 +215,7 @@ pub struct Pad {
     pub rows: [[u8; 16]; 7],
 }
 
-const ROW_MIN: [f32; 10] = [0.0, 0.1, 0.3, 0.16, 0.38, 0.1, 0.5, 0.3, 0.2, 0.35];
+const ROW_MIN: [f32; 10] = [0.0, 0.1, 0.3, 0.16, 0.38, 0.1, 0.3, 0.3, 0.2, 0.35];
 
 fn clean(s: &str) -> Vec<u8> {
     s.bytes().filter(|b| *b != b' ').collect()
@@ -220,7 +248,7 @@ fn gen_into(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, fill: boo
     gen_bass(sec, st, &chord, &next_chord, e, &mut lr(L_BASS), out);
     gen_hits(st, st.chords, sec.cv, &chord, e, 0.0, L_CHORDS, &mut lr(L_CHORDS), out);
     gen_melody(sec, st, &chord, bar, e, melody, &mut lr(L_MELODY), out);
-    gen_hits(st, st.extra, sec.xv, &chord, e, 0.35, L_EXTRA, &mut lr(L_EXTRA), out);
+    gen_hits(st, st.extra, sec.xv, &chord, e, if st.toon { 0.15 } else { 0.35 }, L_EXTRA, &mut lr(L_EXTRA), out);
     out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
 }
 
@@ -397,7 +425,7 @@ fn gen_hits(st: &Style, hits: Hits, var: usize, c: &Chord, e: f32, min_e: f32, l
         Hits::Pat(patch, pats, oct, strum) => {
             let mut cells = clean(pats[var % pats.len()]);
             // an arpeggio line (digits, no ties) is turned around, shifted or both, differently in every section
-            if layer == L_EXTRA && cells.iter().any(|c| (b'1'..=b'5').contains(c)) && !cells.contains(&b'-') {
+            if layer == L_EXTRA && !st.toon && cells.iter().any(|c| (b'1'..=b'5').contains(c)) && !cells.contains(&b'-') {
                 let k = (var / pats.len()) % 4;
                 if k & 1 == 1 {
                     cells.reverse();
@@ -461,7 +489,12 @@ fn nearest_tone(off: i32, chord_notes: usize) -> i32 {
 }
 
 fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, on: bool, rng: &mut Rng, out: &mut Vec<Ev>) {
-    let mel = st.melody;
+    let mut mel = st.melody;
+    let mut shift = 0;
+    if !st.leads.is_empty() {
+        // one instrument per pass, the world picks where the band starts; some play an octave down
+        (mel.patch, shift) = st.leads[(sec.pass + sec.dv) % st.leads.len()];
+    }
     if matches!(mel.kind, MelKind::None) || e < 0.2 || !on {
         return;
     }
@@ -472,6 +505,16 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, on: bool
     let (lo, hi) = (mel.lo.min(mel.hi.min(MELODY_TOP) - 14).max(55), mel.hi.min(MELODY_TOP));
     let pitch = |off: i32| {
         let mut m = fold(degree_to_midi(base - 12, sec.mode, c.degree + off), lo, hi);
+        // a borrowed chord: scale notes a half step from one of its tones give way to it
+        if c.borrowed {
+            for n in c.notes[..c.n].iter() {
+                match (m - n).rem_euclid(12) {
+                    1 => m -= 1,
+                    11 => m += 1,
+                    _ => {}
+                }
+            }
+        }
         // over the major V of a minor cadence the melody uses the leading tone too
         if sec.lead && c.degree.rem_euclid(7) == 4 && m.rem_euclid(12) == lead_pc {
             m += 1;
@@ -529,7 +572,20 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, on: bool
                 k += 1;
                 let t = step_time(st, i, n, rng);
                 let vel = (if ch == b'o' { 0.55 } else { 0.78 }) * rng.range(0.92, 1.0) * (0.7 + 0.3 * e);
-                out.push(Ev { t, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: (len as f32 * sl * mel.hold).max(0.1) } });
+                out.push(Ev { t, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off) + shift as f32, dur: (len as f32 * sl * mel.hold).max(0.1) } });
+            }
+            if st.toon {
+                // a swung pickup slides up a half step into the next note
+                let at: Vec<usize> = out.iter().enumerate().filter(|(_, e)| e.layer == L_MELODY).map(|(i, _)| i).collect();
+                for w in at.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    let gap = out[b].t - out[a].t;
+                    if gap > 0.0 && gap < sl * 1.2 && ((out[a].t / sl).round() as usize) % 3 == 2 && rng.chance(0.45) {
+                        if let (Kind::Note { midi: mb, .. }, Kind::Note { patch, dur, .. }) = (out[b].kind, out[a].kind) {
+                            out[a].kind = Kind::Note { patch, midi: mb - 1.0, dur };
+                        }
+                    }
+                }
             }
         }
         MelKind::Run => {

@@ -58,7 +58,13 @@ patch!(BASS_UPRIGHT { osc: Tri, a: 0.01, d: 0.6, s: 0.3, r: 0.14, lpf: 800.0, lp
 patch!(BASS_DUB { osc: Sine, a: 0.01, d: 0.6, s: 0.8, r: 0.2, gain: 0.55, rev: 0.05, pen: 3.0, pdec: 0.03 });
 patch!(BASS_PICK { osc: Saw, a: 0.003, d: 0.3, s: 0.3, r: 0.08, lpf: 600.0, lpenv: 1.4, lpdec: 0.12, gain: 0.34, rev: 0.03 });
 patch!(BASS_SYNTH { osc: Super, det: 6.0, a: 0.005, d: 0.3, s: 0.6, r: 0.1, lpf: 380.0, q: 1.0, lpenv: 1.8, lpdec: 0.2, gain: 0.26, rev: 0.02 });
-patch!(TUBA { osc: Square, a: 0.02, d: 0.2, s: 0.8, r: 0.08, lpf: 480.0, lpenv: 0.8, lpdec: 0.1, gain: 0.34, rev: 0.12 });
+patch!(TUBA { osc: Tri, a: 0.03, d: 0.3, s: 0.6, r: 0.08, lpf: 650.0, lpenv: 0.6, lpdec: 0.1, gain: 0.5, rev: 0.12 });
+// the cartoon band
+patch!(KAZOO { osc: Saw, a: 0.025, d: 0.2, s: 0.8, r: 0.07, lpf: 2200.0, vib: 0.005, gain: 0.22, rev: 0.2 });
+patch!(CLARINET { osc: Square, a: 0.035, d: 0.2, s: 0.75, r: 0.08, lpf: 1300.0, hpf: 150.0, vib: 0.004, gain: 0.17, rev: 0.25 });
+patch!(STEEL { osc: Fm, a: 0.008, d: 0.45, s: 0.15, r: 0.2, fm: 2.0, fmr: 1.6, fmdec: 0.15, lpf: 2500.0, gain: 0.26, rev: 0.35 });
+patch!(BANJO_ROLL { osc: Pulse, pw: 0.18, a: 0.002, d: 0.11, s: 0.0, r: 0.04, lpf: 2100.0, hpf: 250.0, gain: 0.16, rev: 0.12, pan: 0.45 });
+patch!(PAH { osc: Square, a: 0.02, d: 0.14, s: 0.35, r: 0.07, lpf: 1000.0, gain: 0.12, rev: 0.2, pan: -0.3 });
 
 // ---- percussion
 perc!(KICK_SOFT { f0: 46.0, drop: 2.4, pdec: 0.03, tdec: 0.3, tone: 1.0, noise: 0.1, ndec: 0.01, lp: 2500.0, gain: 0.54 });
@@ -111,6 +117,7 @@ pub static KIT_RETRO: Kit = Kit { row: [&KICK_SOFT, &SNARE_GATED, &CLAP, &HAT_SO
 pub static KIT_ROCK: Kit = Kit { row: [&KICK_ACOUSTIC, &SNARE_ROCK, &CLAP, &HAT_SOFT, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };
 pub static KIT_JAZZ: Kit = Kit { row: [&KICK_ACOUSTIC, &SNARE_SOFT, &CLAP, &BRUSH, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };
 pub static KIT_LATIN: Kit = Kit { row: [&KICK_ACOUSTIC, &CONGA_HI, &CONGA_LO, &SHAKER, &BONGO, &CLAVE, &TOM, &TAMB, &RIDE, &COWBELL] };
+pub static KIT_TOON: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &HAT_SOFT, &RIM, &TOM, &TAMB, &TOM, &COWBELL] };
 pub static KIT_FOLK: Kit = Kit { row: [&FRAME_DRUM, &SNARE_SOFT, &CLAP, &SHAKER, &OHAT, &RIM, &TOM, &TAMB, &RIDE, &CLAVE] };
 pub static KIT_CHIP: Kit = Kit { row: [&KICK_CHIP, &SNARE_CHIP, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &CHIP_TOM, &SHAKER, &RIDE, &COWBELL] };
 pub static KIT_POP: Kit = Kit { row: [&KICK_SOFT, &SNARE, &CLAP, &HAT, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };

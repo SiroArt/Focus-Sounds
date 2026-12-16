@@ -374,7 +374,7 @@ fn every_style_has_a_soft_melody_in_the_middle_register() {
             for e in ev.iter().filter(|e| e.layer == L_MELODY) {
                 if let Kind::Note { midi, .. } = e.kind {
                     notes += 1;
-                    assert!(midi >= 55.0 && midi <= MELODY_TOP as f32 + 1.0, "{}: melody note {} outside the middle register", st.id, midi);
+                    assert!(midi >= 50.0 && midi <= MELODY_TOP as f32 + 1.0, "{}: melody note {} outside the middle register", st.id, midi);
                 }
             }
         }
@@ -435,7 +435,8 @@ fn a_handover_pass_stays_in_key_and_never_loses_drums_or_bass() {
                 gen_bar(&m, bar, 0.45, None, bar + 1 == m.bars, &mut ev);
                 for e in &ev {
                     if let Kind::Note { midi, .. } = e.kind {
-                        if matches!(e.layer, L_CHORDS | L_MELODY | L_EXTRA) {
+                        // the cartoon style's swung pickups are chromatic on purpose
+                        if matches!(e.layer, L_CHORDS | L_MELODY | L_EXTRA) && !(sa.toon || sb.toon) {
                             let pc = (midi.round() as i32).rem_euclid(12);
                             assert!(pcs.contains(&pc) || pcs.contains(&(pc - 1).rem_euclid(12)) && a.lead, "{} -> {}: bar {} layer {} plays pitch class {} outside {:?}", sa.id, sb.id, bar, e.layer, pc, pcs);
                         }
@@ -515,4 +516,36 @@ fn every_pair_of_styles_glides_in_small_tempo_steps() {
             }
         }
     }
+}
+
+#[test]
+fn the_cartoon_style_keeps_its_original_manner() {
+    use focus_engine::compose::*;
+    use focus_engine::theory::*;
+    let si = STYLES.iter().position(|s| s.id == "collectathon").unwrap();
+    let st = &STYLES[si];
+    assert_eq!(st.steps, 12, "a swung 12-step grid");
+    assert!(st.toon && st.leads.len() >= 4, "a tune passed around a band");
+    assert_eq!(Section::new(si, 1, 0, PHRYGDOM, 100.0).dv, 3, "desert world for phrygian dominant");
+    assert_eq!(Section::new(si, 1, 0, HARM, 100.0).dv, 4, "spooky world for harmonic minor");
+    // the tune goes to the next instrument with every pass
+    let mut sec = Section::new(si, 5, 0, MAJOR, 100.0);
+    let mut seen = std::collections::HashSet::new();
+    let mut ev = Vec::new();
+    for pass in 0..5 {
+        sec.pass = pass;
+        gen_bar(&sec, 0, 0.6, None, false, &mut ev);
+        for e in ev.iter().filter(|e| e.layer == L_MELODY) {
+            if let Kind::Note { patch, .. } = e.kind {
+                seen.insert(patch as *const _ as usize);
+            }
+        }
+    }
+    assert!(seen.len() >= 3, "only {} instruments played the tune", seen.len());
+    // oom-pah: tuba on beats 1 and 3, the pah on beats 2 and 4
+    gen_bar(&sec, 1, 0.6, None, false, &mut ev);
+    let bass: Vec<f32> = ev.iter().filter(|e| e.layer == L_BASS).map(|e| e.t).collect();
+    assert!(bass.iter().any(|t| *t < 0.05) && bass.iter().any(|t| (t - 2.0).abs() < 0.05), "tuba on one and three: {:?}", bass);
+    let pah: Vec<f32> = ev.iter().filter(|e| e.layer == L_CHORDS).map(|e| e.t).collect();
+    assert!(!pah.is_empty() && pah.iter().all(|t| t.rem_euclid(2.0) > 0.4 && *t > 0.9), "the pah belongs after the beat: {:?}", pah);
 }

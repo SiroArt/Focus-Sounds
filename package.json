@@ -1,6 +1,6 @@
 {
   "name": "focus-sounds",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Noise, nature sounds and endless generated music. The audio engine is Rust compiled to WebAssembly.",
   "scripts": {
     "wasm": "node scripts/wasm.mjs",

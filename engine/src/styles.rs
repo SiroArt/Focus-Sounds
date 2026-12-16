@@ -68,6 +68,10 @@ pub struct Style {
     pub extra: Hits,
     /// 0..1 how much of the melody/chord rhythm is humanised in time
     pub human: f32,
+    /// the cartoon-platformer manner: the tune is passed around `leads`, swung pickups slide in by a half step, the
+    /// drum grid is picked by the mode (a "world")
+    pub toon: bool,
+    pub leads: &'static [(&'static Patch, i32)],
 }
 
 const NOMEL: Mel = Mel { kind: MelKind::None, patch: &SQ_LEAD, rhythms: &[], lo: 60, hi: 84, rest: 0.0, hold: 0.9 };
@@ -96,6 +100,8 @@ const BASE: Style = Style {
     melody: NOMEL,
     extra: Hits::None,
     human: 0.3,
+    toon: false,
+    leads: &[],
 };
 
 // ---------- chord progressions (0-based scale degrees, one chord per bar) ----------
@@ -117,6 +123,10 @@ const R_HOOK: &[&str] = &["x..x..x...x.x...", "x.x..x..x..x..x.", "x..x.x..x....
 const R_CHIP: &[&str] = &["x.x.xxx.x.x.xx..", "xx.xx.xxx.x.x...", "x.xxx.x.x.xx...."];
 const R_WALTZ: &[&str] = &["x-----x---x-", "x---x---x---", "x-----x-x---", "x-x---x---x-"];
 const R_JIG: &[&str] = &["xxxxxx", "x.xx.x", "xx.xx.", "x.xxx."];
+const R_TOON: &[&str] = &["x.xx.xx--x..", "x-xx-xx.x...", "x..x.xx.xx-.", "xxxx..x.x-..", "x-.x.xx-.x.x", "x.x.xxx--...", "..xx.xx.xx-."];
+// the cartoon band's progressions (plain: I IV V I and friends)
+const TOON_MAJ: &[&[u8]] = &[&[0, 3, 4, 0], &[0, 5, 1, 4], &[0, 0, 3, 4], &[0, 3, 1, 4]];
+const TOON_MIN: &[&[u8]] = &[&[0, 3, 4, 0], &[0, 5, 3, 4], &[0, 0, 3, 4]];
 const R_SWING: &[&str] = &["x..x.xx..x..", "x....xx.x...", "x..x..x..xx.", "..x.xx..x..."];
 
 pub static STYLES: [Style; 31] = [
@@ -349,12 +359,20 @@ pub static STYLES: [Style; 31] = [
     // ===== Game
     Style {
         id: "collectathon", name: "Cartoon Collectathon", group: 8, blurb: "Oom-pah tuba, banjo rolls and a tune passed around a cartoon band.",
-        bpm: (100, 116), modes: &[MAJOR, MIXO, PHRYGDOM, HARM], major: MAJ, minor: MIN, chord_size: 3, trim: 1.42, kit: &KIT_FOLK,
-        drums: &[["x...x...x...x...", "....x.......x...", NONE, "..x...x...x...x.", NONE, "o.o.o.o.o.o.o.o.", NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&TUBA, &["1.5.1.5.1.5.1.5.", "1.5.1.5.3.5.1.5."], 0),
-        chords: Hits::Pat(&BANJO, &["..x...x...x...x.", "x.xxx.xxx.xxx.xx"], 0, 0.02),
-        melody: Mel { kind: MelKind::Motif, patch: &MARIMBA, rhythms: R_CHIP, lo: 66, hi: 88, rest: 0.2, hold: 0.8 },
-        extra: Hits::Pat(&REED, &["........x......."], 0, 0.0), ..BASE
+        bpm: (100, 116), modes: &[MAJOR, MIXO, PHRYGDOM, HARM], major: TOON_MAJ, minor: TOON_MIN, chord_size: 3, steps: 12, fill: false, trim: 1.9, kit: &KIT_TOON,
+        // the worlds: pastoral, tropical, snowy (sleigh bells), desert (toms), spooky (woodblock); the mode picks desert and spooky
+        drums: &[
+            ["x.....x.....", "...x.....x..", NONE, NONE, "x..x..x..x..", "..x.....x..x", NONE, NONE, NONE, NONE],
+            ["x.....x.....", "...x.....x..", NONE, NONE, "x..x..x..x..", "x..x.x..x.x.", NONE, NONE, ".....x.....o", NONE],
+            ["x.....x.....", "...x.....x..", NONE, NONE, NONE, NONE, NONE, "x.xx.xx.xx.x", NONE, NONE],
+            ["x.....x.....", "...x.....x..", NONE, NONE, "x..x..x..x..", NONE, NONE, NONE, "x.o..ox.o.o.", NONE],
+            ["x.....x.....", "...x.....x..", NONE, NONE, "x..x..x..x..", "...x.....x.x", NONE, NONE, NONE, NONE],
+        ],
+        bass: Bass::Pat(&TUBA, &["1-....5-....", "1-....5-...a", "1-...85-...a", "1-.1..5-...a"], 0),
+        chords: Hits::Pat(&PAH, &["...x.....x..", "...x.....x.x", "...x.x...x.."], 0, 0.0),
+        melody: Mel { kind: MelKind::Motif, patch: &KAZOO, rhythms: R_TOON, lo: 64, hi: 79, rest: 0.2, hold: 0.9 },
+        extra: Hits::Pat(&BANJO_ROLL, &["1.35.2.13.2.", "1.2.31.2.31.", "1.3.5.31.3.5", "123123123123"], 0, 0.0),
+        toon: true, leads: &[(&KAZOO, -12), (&CLARINET, -12), (&MARIMBA, 0), (&STEEL, 0), (&FLUTE, 0)], ..BASE
     },
     Style {
         id: "chip8", name: "8-Bit Console", group: 8, blurb: "Soft pulse leads, triangle bass, noise drums and quick arpeggios.",

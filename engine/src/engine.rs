@@ -56,6 +56,7 @@ pub struct Engine {
     /// the level trim of the style, glided so a change of style or a hand-over never steps the whole mix
     trim_cur: f32,
     mel_left: u32,
+    passes: usize,
     evs: Vec<Ev>,
     ei: usize,
     pending: Option<Section>,
@@ -141,6 +142,7 @@ impl Engine {
             mel_on: true,
             trim_cur: STYLES[0].trim,
             mel_left: 0,
+            passes: 0,
             evs: Vec::with_capacity(2048),
             ei: 0,
             pending: None,
@@ -325,6 +327,8 @@ impl Engine {
         }
         self.mel_left -= 1;
         self.cur.melody = self.mel_on;
+        self.passes += 1;
+        self.cur.pass = self.passes;
     }
 
     /// A fresh start (or a style picked by hand): one pass without melody, then it comes in.
