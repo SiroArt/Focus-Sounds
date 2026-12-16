@@ -80,10 +80,9 @@ const s1 = await status();
 check(s1[15] > s0[15], 'engine keeps rendering (block counter)');
 check(s1[10] === 0, 'no NaN samples');
 
-await click('New variation');
-await sleep(300);
 const sA = await status();
-await sleep(5500);
+await click('New variation');
+await sleep(5800);
 const sB = await status();
 check(sB[5] !== sA[5] || sB[9] !== sA[9], 'new variation changes the seed');
 check((await audible()).rms > 0.03, 'audible after new variation');

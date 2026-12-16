@@ -59,6 +59,15 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   melody; after that it is out for 2-4 passes (a pass = one run through a section; a section plays twice) and in for
   2-8 passes, at random. Baroque's chords were written with the octave unit in semitones (-12 octaves = silent) and its
   bass sat at 20 Hz; both fixed. The levelling now also works when the music is quiet (threshold) and may lift up to 2.6x.
+- 2.1.0: hand-overs instead of bridges. A section plays two clean passes, then one more section of the same length
+  (`Section::with_morph`, `Morph`) in which the next style's layers take over in this section's key and chords, one at a
+  time: extra, melody (on a phrase line), chords, bass, drums last. The last chord is the next key's V where it also
+  belongs to this key, else this key's V. The tempo glides (smoothstep; double or half time steps on arrival) and the
+  level trim glides too. Styles with different meters cannot overlap: the lead lines thin out, then the next style
+  starts as itself. Clicking a style or Variation still switches at the next bar. New variants keep 70% of the old
+  motif and one rhythm (a thread through the variants). `cargo run --release --example morph_wav -- house lofi out.wav`
+  renders a hand-over and prints where it starts and arrives; `arc_level` checks that the levelling does not flatten the
+  melody arc. In medley a style now lasts 24 bars, about half of them hand-over.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

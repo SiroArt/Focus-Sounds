@@ -46,12 +46,15 @@ pub struct Engine {
     music_vol: Smooth,
     // music state
     cur: Section,
-    after_bridge: Option<Section>,
+    /// the section this one is handing over to during its last pass
+    upcoming: Option<Section>,
     bar: usize,
     beat: f64,
     repeat: u32,
     /// the melody comes and goes: on or off now, and for how many more passes (a pass = one run through a section)
     mel_on: bool,
+    /// the level trim of the style, glided so a change of style or a hand-over never steps the whole mix
+    trim_cur: f32,
     mel_left: u32,
     evs: Vec<Ev>,
     ei: usize,
@@ -84,9 +87,21 @@ pub struct Engine {
     blocks: u32,
 }
 
-fn bridge_gap(old: f32, new: f32) -> bool {
-    let r = new / old;
-    !((0.94..=1.06).contains(&r) || (1.88..=2.12).contains(&r) || (0.47..=0.53).contains(&r))
+/// The tempo of the next style: its range's closest match to this tempo, to double or to half of it (the pulse stays),
+/// with a little room so variants do not all land on the same number. Never far from what is playing.
+pub fn pick_next_bpm(old: f32, lo: f32, hi: f32, rng: &mut Rng) -> f32 {
+    let mut best = (f32::MAX, old);
+    for ratio in [1.0f32, 2.0, 0.5] {
+        let target = old * ratio;
+        let x = target.clamp(lo, hi);
+        let miss = (x / target - 1.0).abs();
+        if miss < best.0 - 1e-6 {
+            best = (miss, target);
+        }
+    }
+    let target = best.1;
+    let (a, b) = ((target * 0.9).max(lo), (target * 1.1).min(hi));
+    if a <= b { rng.range(a, b).round() } else { target.clamp(lo, hi).round() }
 }
 
 impl Engine {
@@ -119,11 +134,12 @@ impl Engine {
             music_on: true,
             music_vol: Smooth::new(0.65),
             cur: first,
-            after_bridge: None,
+            upcoming: None,
             bar: 0,
             beat: 0.0,
             repeat: 0,
             mel_on: true,
+            trim_cur: STYLES[0].trim,
             mel_left: 0,
             evs: Vec::with_capacity(2048),
             ei: 0,
@@ -226,11 +242,6 @@ impl Engine {
         let modes = STYLES[style].modes;
         self.rng.pick(modes)
     }
-    fn pick_bpm(&mut self, style: usize) -> f32 {
-        let (lo, hi) = STYLES[style].bpm;
-        self.rng.range(lo as f32, hi as f32).round()
-    }
-
     /// Choose a style from the user (takes effect at the next bar line).
     pub fn request_style(&mut self, style: usize, seed: u32, force_key: Option<(u8, u8, f32)>) {
         let style = style.min(STYLES.len() - 1);
@@ -252,7 +263,7 @@ impl Engine {
             self.pending = Some(sec);
         } else {
             self.cur = sec;
-            self.after_bridge = None;
+            self.upcoming = None;
             self.pending = None;
             self.pending_style = -1;
             self.bar = 0;
@@ -266,7 +277,7 @@ impl Engine {
 
     pub fn new_variation(&mut self, seed: u32) {
         let (key, mode, bpm) = (self.cur.key, self.cur.mode, self.cur.bpm);
-        let style = if self.cur.bridge { self.after_bridge.as_ref().map(|s| s.style).unwrap_or(self.style) } else { self.cur.style };
+        let style = self.cur.style;
         let mut r = Rng::new(mix(seed as u64, 99));
         let rel = related_keys(key, mode, mode);
         let key = if r.chance(0.5) { key } else { rel[r.int(4) as usize] };
@@ -281,7 +292,7 @@ impl Engine {
         }
         if let Some(p) = self.pending.take() {
             self.cur = p;
-            self.after_bridge = None;
+            self.upcoming = None;
             self.pending_style = -1;
         }
         self.bar = 0;
@@ -326,7 +337,7 @@ impl Engine {
     fn regen_bar(&mut self) {
         let mut evs = std::mem::take(&mut self.evs);
         let pad = if self.pad_on { Some(Pad { rows: self.pad.rows }) } else { None };
-        let fill = !self.cur.bridge && self.repeat == 1 && self.bar + 1 == self.cur.bars;
+        let fill = self.cur.morph.is_some() && self.bar + 1 == self.cur.bars;
         gen_bar(&self.cur, self.bar, self.energy, pad.as_ref(), fill, &mut evs);
         self.evs = evs;
         // skip what already sounded earlier in this bar
@@ -338,11 +349,13 @@ impl Engine {
         self.regen_bar();
     }
 
-    fn choose_next(&mut self) -> (Section, bool) {
+    fn choose_next(&mut self) -> Section {
         let old = &self.cur;
         let old_style = old.style;
         let old_bpm = old.bpm;
         let (old_key, old_mode) = (old.key, old.mode);
+        let old_motif = old.motif;
+        let old_rh = old.rh;
         let seed = (self.rng.next() & 0xFF_FFFF) as u32;
         if self.medley {
             let mut cands: Vec<usize> = (0..STYLES.len()).filter(|i| self.mask & (1 << i) != 0).collect();
@@ -351,41 +364,32 @@ impl Engine {
             }
             // recently played styles wait their turn
             let wait = (cands.len() / 2).min(4);
-            let fresh: Vec<usize> = cands.iter().copied().filter(|c| !self.recent.iter().rev().take(wait).any(|r| r == c)).collect();
+            let fresh: Vec<usize> = cands.iter().copied().filter(|c| *c != old_style && !self.recent.iter().rev().take(wait).any(|r| r == c)).collect();
             let pool = if fresh.is_empty() { &cands } else { &fresh };
             let next = pool[self.rng.int(pool.len() as u32) as usize];
             let mode = self.pick_mode(next);
             let rel = related_keys(old_key, old_mode, mode);
             let key = rel[self.rng.int(4) as usize];
             let (lo, hi) = STYLES[next].bpm;
-            // keep, double or halve the tempo when the style allows it; otherwise bridge
-            let mut bpm = None;
-            for ratio in [1.0f32, 2.0, 0.5] {
-                let target = old_bpm * ratio;
-                let x = target.clamp(lo as f32, hi as f32).round();
-                if (x / target - 1.0).abs() <= 0.06 {
-                    bpm = Some(x);
-                    break;
-                }
-            }
-            let (bpm, bridge) = match bpm {
-                Some(b) => (b, false),
-                None => (self.pick_bpm(next), true),
-            };
+            let bpm = pick_next_bpm(old_bpm, lo as f32, hi as f32, &mut self.rng);
             self.style = next;
             self.recent.push(next);
             if self.recent.len() > 8 {
                 self.recent.remove(0);
             }
-            let sec = Section::new(next, seed, key, mode, bpm);
-            let b = bridge && bridge_gap(old_bpm, bpm);
-            (sec, b)
+            Section::new(next, seed, key, mode, bpm)
         } else {
             let rel = related_keys(old_key, old_mode, old_mode);
             let key = if self.rng.chance(0.6) { old_key } else { rel[self.rng.int(4) as usize] };
             let (lo, hi) = STYLES[old_style].bpm;
             let bpm = (old_bpm * self.rng.range(0.96, 1.04)).clamp(lo as f32, hi as f32).round();
-            (Section::new(old_style, seed, key, old_mode, bpm), false)
+            let mut next = Section::new(old_style, seed, key, old_mode, bpm);
+            // a thread runs through the variants: the new tune keeps most of the old one and a rhythm
+            for i in 0..16 {
+                next.motif[i] = if self.rng.chance(0.7) { old_motif[i] } else { next.motif[i] };
+            }
+            next.rh[1] = old_rh[1];
+            next
         }
     }
 
@@ -401,7 +405,7 @@ impl Engine {
             self.pending_style = -1;
             self.quiet_voices(0.45);
             self.cur = p;
-            self.after_bridge = None;
+            self.upcoming = None;
             self.bar = 0;
             self.repeat = 0;
             self.section_count += 1;
@@ -411,25 +415,21 @@ impl Engine {
         } else if self.bar >= self.cur.bars {
             self.bar = 0;
             new_pass = true;
-            if self.cur.bridge {
-                if let Some(n) = self.after_bridge.take() {
-                    self.cur = n;
-                }
+            if self.cur.morph.is_some() {
+                // the hand-over is over: the next section starts as itself, on its first bar
                 self.repeat = 0;
+                self.cur = match self.upcoming.take() {
+                    Some(n) => n,
+                    None => self.choose_next(),
+                };
                 self.section_count += 1;
             } else {
                 self.repeat += 1;
                 if self.repeat >= 2 {
-                    self.repeat = 0;
-                    let (next, bridge) = self.choose_next();
-                    if bridge {
-                        let b = Section::bridge(&next, self.cur.bpm);
-                        self.after_bridge = Some(next);
-                        self.cur = b;
-                    } else {
-                        self.cur = next;
-                    }
-                    self.section_count += 1;
+                    // two clean passes are done: one more section of the same length hands over to the next
+                    let next = self.choose_next();
+                    self.cur = self.cur.with_morph(&next);
+                    self.upcoming = Some(next);
                 }
             }
         }
@@ -445,10 +445,27 @@ impl Engine {
         self.dly.time = (60.0 / self.cur_bpm_raw() * 0.75).clamp(0.12, 1.2);
     }
 
+    /// The slow levelling gain right now.
+    pub fn agc_gain(&self) -> f32 {
+        self.agc_gain
+    }
+
+    /// The level trim in use right now (glided).
+    pub fn current_trim(&self) -> f32 {
+        self.trim_cur
+    }
+
+    /// The tempo right now (it glides during a hand-over pass).
+    pub fn current_bpm(&self) -> f32 {
+        self.cur_bpm_raw()
+    }
+
     fn cur_bpm_raw(&self) -> f32 {
-        if self.cur.bridge {
-            let p = (self.bar as f32 + (self.beat as f32 / STYLES[self.cur.style].bpb as f32)) / self.cur.bars as f32;
-            self.cur.bpm_from + (self.cur.bpm - self.cur.bpm_from) * p.clamp(0.0, 1.0)
+        if let Some(m) = &self.cur.morph {
+            // the tempo glides to the next section's through the whole hand-over pass
+            let p = ((self.bar as f32 + (self.beat as f32 / STYLES[self.cur.style].bpb as f32)) / self.cur.bars as f32).clamp(0.0, 1.0);
+            let p = p * p * (3.0 - 2.0 * p);
+            self.cur.bpm + (m.bpm_to - self.cur.bpm) * p
         } else {
             self.cur.bpm
         }
@@ -536,7 +553,15 @@ impl Engine {
         let a_soft = 1.0 - (-1.0 / (0.2 * sr)).exp();
         let agc_a = 1.0 - (-1.0 / (2.5 * sr)).exp();
         let agc_g = 1.0 - (-1.0 / (3.0 * sr)).exp();
-        let trim = STYLES[self.cur.style].trim;
+        let trim_target = match &self.cur.morph {
+            Some(m) => {
+                let p = ((self.bar as f32 + (self.beat as f32 / STYLES[self.cur.style].bpb as f32)) / self.cur.bars as f32).clamp(0.0, 1.0);
+                let p = p * p * (3.0 - 2.0 * p);
+                STYLES[self.cur.style].trim + (STYLES[m.b.style].trim - STYLES[self.cur.style].trim) * p
+            }
+            None => STYLES[self.cur.style].trim,
+        };
+        let a_trim = 1.0 - (-1.0 / (1.0 * sr)).exp();
         let wet = 0.85;
         for i in 0..n {
             let (rl, rr) = self.rev.run(self.rv[i]);
@@ -550,8 +575,9 @@ impl Engine {
                 mr = self.open[1].low(&open_c, mr);
             }
             // a slow levelling of the music (not the noise) so pieces of different seeds and styles sit at one loudness
-            ml *= trim;
-            mr *= trim;
+            self.trim_cur += (trim_target - self.trim_cur) * a_trim;
+            ml *= self.trim_cur;
+            mr *= self.trim_cur;
             self.agc_pow += (0.5 * (ml * ml + mr * mr) - self.agc_pow) * agc_a;
             if self.agc_on && self.agc_pow > 0.00002 {
                 let want = (0.146 / self.agc_pow.sqrt()).clamp(0.6, 2.6); // 0.146 x the default volume 0.65 = 0.095
@@ -625,7 +651,7 @@ impl Engine {
 
     fn update_status(&mut self) {
         let s = &mut self.status;
-        let sec = if self.cur.bridge { self.after_bridge.as_ref().unwrap_or(&self.cur) } else { &self.cur };
+        let sec = &self.cur;
         s[0] = self.bar as u32;
         s[1] = sec.style as u32;
         s[2] = sec.key as u32;
@@ -638,7 +664,7 @@ impl Engine {
         s[9] = self.section_count;
         s[10] = self.nan_count;
         s[11] = self.clip_count;
-        s[12] = self.cur.bridge as u32;
+        s[12] = self.cur.morph.is_some() as u32;
         s[13] = ((self.beat / STYLES[self.cur.style].bpb as f64) * 1000.0) as u32;
         s[14] = self.lim.reduction.to_bits();
         s[15] = self.blocks;

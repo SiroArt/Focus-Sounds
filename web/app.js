@@ -575,7 +575,7 @@ function renderNow() {
     ui.sub,
     !state.musicOn || p.key < 0
       ? ''
-      : `${KEYS_NAMES[p.key]} ${modeName(p.mode)} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${p.bridge ? ' · bridge' : ''}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next}` : ''}`,
+      : `${KEYS_NAMES[p.key]} ${modeName(p.mode)} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${p.bridge ? ' · handing over to the next section' : ''}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next}` : ''}`,
   );
   const count = state.musicOn && p.key >= 0 ? p.bars : 0;
   if (shownBars !== count) {

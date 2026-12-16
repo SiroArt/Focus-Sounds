@@ -108,7 +108,7 @@ fn pause_and_resume() {
     assert!(rms > 0.03, "silent after resume: {rms}");
 }
 
-/// A long medley through every style: tempo changes, bridges, key changes. No NaN, no clip, no long hole.
+/// A long medley through every style: tempo changes, hand-overs, key changes. No NaN, no clip, no long hole.
 #[test]
 fn medley_runs_through_all_styles() {
     let mut e = Engine::new(SR, 9);
@@ -135,7 +135,8 @@ fn medley_runs_through_all_styles() {
     println!("medley: {sections} sections, {} styles seen, peak {peak:.2}, longest silence {worst_gap:.2} s", seen.len());
     assert!(peak <= 0.95);
     assert!(worst_gap < 0.6, "medley went quiet for {worst_gap:.2} s");
-    assert!(seen.len() >= 12, "medley only visited {} styles", seen.len());
+    // two clean passes and one hand-over of the same length: 24 bars a style, so about ten styles in ten minutes
+    assert!(seen.len() >= 8, "medley only visited {} styles", seen.len());
     assert_eq!(e.status[10], 0, "NaN counter");
 }
 
@@ -413,5 +414,105 @@ fn the_melody_comes_and_goes_in_whole_passes() {
     for (k, (on, len)) in runs.iter().enumerate() {
         if k == 0 || k == runs.len() - 1 { continue; }
         assert!(*len >= 2, "a {} stretch lasted only {} pass: {:?}", if *on { "melody" } else { "melody-free" }, len, runs);
+    }
+}
+
+// ---- hand-over passes (morphs) ----
+
+#[test]
+fn a_handover_pass_stays_in_key_and_never_loses_drums_or_bass() {
+    use focus_engine::compose::*;
+    use focus_engine::theory::*;
+    for (ai, sa) in STYLES.iter().enumerate() {
+        for (bi, sb) in STYLES.iter().enumerate() {
+            let mode = sa.modes[0];
+            let a = Section::new(ai, 100 + ai as u32, 3, mode, 100.0);
+            let b = Section::new(bi, 900 + bi as u32, 8, sb.modes[0], 100.0);
+            let m = a.with_morph(&b);
+            let pcs: Vec<i32> = (0..7).map(|i| (3 + MODES[mode as usize][i]).rem_euclid(12)).collect();
+            let mut ev = Vec::new();
+            for bar in 0..m.bars {
+                gen_bar(&m, bar, 0.45, None, bar + 1 == m.bars, &mut ev);
+                for e in &ev {
+                    if let Kind::Note { midi, .. } = e.kind {
+                        if matches!(e.layer, L_CHORDS | L_MELODY | L_EXTRA) {
+                            let pc = (midi.round() as i32).rem_euclid(12);
+                            assert!(pcs.contains(&pc) || pcs.contains(&(pc - 1).rem_euclid(12)) && a.lead, "{} -> {}: bar {} layer {} plays pitch class {} outside {:?}", sa.id, sb.id, bar, e.layer, pc, pcs);
+                        }
+                    }
+                }
+                let has = |l: u8| ev.iter().any(|e| e.layer == l);
+                // when both styles have drums (bass), the hand-over never leaves a bar without them
+                if !sa.drums.is_empty() && !sb.drums.is_empty() {
+                    assert!(has(L_DRUMS), "{} -> {}: no drums in bar {}", sa.id, sb.id, bar);
+                }
+                if !matches!(sa.bass, focus_engine::styles::Bass::None) && !matches!(sb.bass, focus_engine::styles::Bass::None) {
+                    assert!(has(L_BASS), "{} -> {}: no bass in bar {}", sa.id, sb.id, bar);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_tempo_glides_in_small_steps() {
+    let mut e = Engine::new(SR, 11);
+    e.set_medley(true, u32::MAX);
+    e.request_style(0, 5, None);
+    e.set_playing(true);
+    let (mut last_bar, mut last_bpm, mut worst, mut changes) = (u32::MAX, 0.0f32, 0.0f32, 0);
+    let mut last_trim = e.current_trim();
+    let mut worst_trim = 0.0f32;
+    for _ in 0..(900.0 * SR / 128.0) as usize {
+        e.render(128);
+        let t = e.current_trim();
+        worst_trim = worst_trim.max((t / last_trim - 1.0).abs());
+        last_trim = t;
+        if e.status[0] != last_bar {
+            let bpm = e.current_bpm();
+            if last_bpm > 0.0 {
+                let step = (bpm / last_bpm - 1.0).abs();
+                // double or half time is a step on purpose, at the arrival of the next section
+                let ratio = bpm / last_bpm;
+                if !((1.88..=2.12).contains(&ratio) || (0.47..=0.53).contains(&ratio)) {
+                    worst = worst.max(step);
+                }
+            }
+            if e.status[12] == 1 && last_bar != u32::MAX && e.status[0] == 1 { changes += 1; }
+            last_bpm = bpm;
+            last_bar = e.status[0];
+        }
+    }
+    assert!(changes >= 2, "no hand-over seen");
+    assert!(worst < 0.10, "tempo moved {:.1}% between two bars", worst * 100.0);
+    assert!(worst_trim < 0.005, "the level trim moved {:.2}% in one block", worst_trim * 100.0);
+}
+
+#[test]
+fn every_pair_of_styles_glides_in_small_tempo_steps() {
+    use focus_engine::compose::*;
+    use focus_engine::engine::pick_next_bpm;
+    use focus_engine::rng::Rng;
+    let mut rng = Rng::new(99);
+    for (ai, sa) in STYLES.iter().enumerate() {
+        for (bi, sb) in STYLES.iter().enumerate() {
+            for start in [sa.bpm.0 as f32, sa.bpm.1 as f32, (sa.bpm.0 + sa.bpm.1) as f32 / 2.0] {
+                let a = Section::new(ai, 1, 0, sa.modes[0], start);
+                let to = pick_next_bpm(start, sb.bpm.0 as f32, sb.bpm.1 as f32, &mut rng);
+                assert!(to >= sb.bpm.0 as f32 && to <= sb.bpm.1 as f32, "{} tempo {} outside its range", sb.id, to);
+                let b = Section::new(bi, 2, 0, sb.modes[0], to);
+                let m = a.with_morph(&b);
+                let bpm_to = m.morph.as_ref().unwrap().bpm_to;
+                let at = |i: usize| {
+                    let p = i as f32 / m.bars as f32;
+                    let p = p * p * (3.0 - 2.0 * p);
+                    start + (bpm_to - start) * p
+                };
+                for i in 0..m.bars {
+                    let step = (at(i + 1) / at(i) - 1.0).abs();
+                    assert!(step < 0.10, "{} -> {}: tempo moves {:.1}% in one bar ({} -> {})", sa.id, sb.id, step * 100.0, start, bpm_to);
+                }
+            }
+        }
     }
 }

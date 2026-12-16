@@ -1,5 +1,4 @@
 //! Turns a style, a seed and a chord plan into the notes of one bar. Pure: the same inputs always give the same bar.
-use crate::patches::*;
 use crate::rng::{mix, Rng};
 use crate::styles::*;
 use crate::synth::{Patch, Perc};
@@ -42,7 +41,8 @@ pub struct Section {
     pub bv: usize,
     pub cv: usize,
     pub xv: usize,
-    pub bridge: bool,
+    /// the last pass before a change: this section's layers hand over to the next section's, one by one
+    pub morph: Option<Box<Morph>>,
     /// classical styles in minor: the V chord is major (raised seventh degree), as in a real cadence
     pub lead: bool,
     /// the melody takes part in this pass (the engine lets it come and go: see `Engine::melody_pass`)
@@ -98,24 +98,89 @@ impl Section {
             bv: rng.int(8) as usize,
             cv: rng.int(8) as usize,
             xv: rng.int(8) as usize,
-            bridge: false,
+            morph: None,
             lead,
             melody: true,
         }
     }
 
-    /// Two quiet bars on the way to the next section: its first chord and its fifth.
-    pub fn bridge(next: &Section, from_bpm: f32) -> Section {
-        let st = &STYLES[next.style];
-        let mut chords = Vec::with_capacity(2);
-        build_chords(next.key, next.mode, &[0, 4], 2, 3, st.chord_center.min(58), &mut chords);
-        let mut s = next.clone();
-        s.chords = chords;
-        s.bars = 2;
-        s.bridge = true;
-        s.bpm_from = from_bpm;
-        s
+    /// A hand-over section of one variant's length that follows this section's two passes. Both styles play in this
+    /// section's key and chords; the next style's layers come in one at a time (extra first, drums last) and the
+    /// tempo glides. The last chord is the next key's V where that chord also belongs to this key, else this key's V
+    /// (which leads into most keys). The next section then starts as itself on the following bar.
+    pub fn with_morph(&self, next: &Section) -> Section {
+        let sta = &STYLES[self.style];
+        let stb = &STYLES[next.style];
+        let n = self.bars;
+        let mut chords: Vec<Chord> = (0..n).map(|i| self.chords[i % self.chords.len()]).collect();
+        if n >= 2 {
+            chords[n - 1] = self.pivot_chord(next, &chords[n - 2]);
+        }
+        let mut a = self.clone();
+        a.chords = chords.clone();
+        a.morph = None;
+        let mut b = next.clone();
+        b.key = self.key;
+        b.mode = self.mode;
+        b.bars = n;
+        b.chords = chords;
+        b.lead = self.lead && stb.group == 1;
+        b.morph = None;
+        // layers: drums bass chords melody extra. Phrases are four bars: the melody changes hands on a phrase line.
+        let (a_end, b_start) = if sta.bpb == stb.bpb {
+            let at = |k: usize| (n * k / 8).clamp(1, n - 1);
+            let mel = if n >= 8 { n / 2 / 4 * 4 } else { (n / 2).max(1) };
+            let sw = [n - 1, at(6), at(5), mel, at(2)];
+            (sw, sw)
+        } else {
+            // different meters cannot overlap: the next style's layers all start with it, the lead lines of this one thin out first
+            ([n, n, n, n.saturating_sub(2), n.saturating_sub(2)], [n; 5])
+        };
+        // double or half time keeps the pulse: that step happens when the next section arrives, the rest glides
+        let r = next.bpm / self.bpm;
+        let factor = [1.0f32, 2.0, 0.5].into_iter().min_by(|x, y| (r / x).ln().abs().partial_cmp(&(r / y).ln().abs()).unwrap()).unwrap();
+        let mut m = self.clone();
+        m.chords = a.chords.clone();
+        m.morph = Some(Box::new(Morph { a, b, a_end, b_start, bpm_to: next.bpm / factor }));
+        m
     }
+
+    /// The chord of the last bar of a hand-over, voiced close to the bar before it.
+    fn pivot_chord(&self, next: &Section, before: &Chord) -> Chord {
+        let sta = &STYLES[self.style];
+        let size = sta.chord_size as usize;
+        let center = before.notes[..before.n].iter().sum::<i32>() / before.n as i32;
+        let pcs = |c: &Chord| -> Vec<i32> {
+            let mut v: Vec<i32> = c.notes[..3].iter().map(|n| n.rem_euclid(12)).collect();
+            v.sort();
+            v
+        };
+        let mut want = Vec::new();
+        build_chords(next.key, next.mode, &[4], 1, 3, 60, &mut want);
+        let want = pcs(&want[0]);
+        let mut best = 4u8;
+        for d in 0..7u8 {
+            let mut c = Vec::new();
+            build_chords(self.key, self.mode, &[d], 1, 3, 60, &mut c);
+            if pcs(&c[0]) == want {
+                best = d;
+                break;
+            }
+        }
+        let mut v = Vec::new();
+        build_chords(self.key, self.mode, &[best], 1, size, center, &mut v);
+        v[0]
+    }
+}
+
+#[derive(Clone)]
+pub struct Morph {
+    pub a: Section,
+    pub b: Section,
+    /// layer l plays from `a` for bars before a_end[l], from `b` from b_start[l] on
+    pub a_end: [usize; 5],
+    pub b_start: [usize; 5],
+    pub bpm_to: f32,
 }
 
 pub struct Pad {
@@ -131,31 +196,32 @@ fn clean(s: &str) -> Vec<u8> {
 /// Notes of one bar. `energy` 0..1.
 /// `fill`: this is the last bar before the section changes, so the drums may lead into the next one.
 pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, fill: bool, out: &mut Vec<Ev>) {
+    if let Some(m) = &sec.morph {
+        out.clear();
+        gen_into(&m.a, bar, energy, pad, false, sec.melody, out);
+        out.retain(|ev| bar < m.a_end[ev.layer as usize]);
+        let mut tmp = Vec::new();
+        gen_into(&m.b, bar, energy, pad, fill, sec.melody, &mut tmp);
+        out.extend(tmp.into_iter().filter(|ev| bar >= m.b_start[ev.layer as usize]));
+        out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
+        return;
+    }
+    gen_into(sec, bar, energy, pad, fill, sec.melody, out);
+}
+
+fn gen_into(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, fill: bool, melody: bool, out: &mut Vec<Ev>) {
     out.clear();
     let st = &STYLES[sec.style];
-    let bpb = st.bpb as f32;
     let e = energy.clamp(0.0, 1.0);
     let chord = sec.chords[bar % sec.chords.len()];
     let next_chord = sec.chords[(bar + 1) % sec.chords.len()];
-    if sec.bridge {
-        bridge_bar(sec, &chord, bpb, out);
-        return;
-    }
     let lr = |l: u8| Rng::new(mix(sec.seed as u64 ^ 0xABCD, (bar as u64) << 8 | l as u64));
     gen_drums(sec, st, fill, e, pad, &mut lr(L_DRUMS), out);
     gen_bass(sec, st, &chord, &next_chord, e, &mut lr(L_BASS), out);
     gen_hits(st, st.chords, sec.cv, &chord, e, 0.0, L_CHORDS, &mut lr(L_CHORDS), out);
-    gen_melody(sec, st, &chord, bar, e, &mut lr(L_MELODY), out);
+    gen_melody(sec, st, &chord, bar, e, melody, &mut lr(L_MELODY), out);
     gen_hits(st, st.extra, sec.xv, &chord, e, 0.35, L_EXTRA, &mut lr(L_EXTRA), out);
     out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
-}
-
-fn bridge_bar(sec: &Section, chord: &Chord, bpb: f32, out: &mut Vec<Ev>) {
-    let _ = sec;
-    for i in 0..chord.n {
-        out.push(Ev { t: i as f32 * 0.06, vel: 0.8, layer: L_CHORDS, kind: Kind::Note { patch: &PAD_SOFT, midi: chord.notes[i] as f32, dur: bpb * 1.1 } });
-    }
-    out.push(Ev { t: 0.0, vel: 0.7, layer: L_BASS, kind: Kind::Note { patch: &SUB, midi: (chord.root.min(40)) as f32 + 0.0, dur: bpb } });
 }
 
 fn step_time(st: &Style, i: usize, n: usize, human: &mut Rng) -> f32 {
@@ -394,9 +460,9 @@ fn nearest_tone(off: i32, chord_notes: usize) -> i32 {
     *set.iter().min_by_key(|t| ((**t - off).abs(), **t)).unwrap()
 }
 
-fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mut Rng, out: &mut Vec<Ev>) {
+fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, on: bool, rng: &mut Rng, out: &mut Vec<Ev>) {
     let mel = st.melody;
-    if matches!(mel.kind, MelKind::None) || e < 0.2 || !sec.melody {
+    if matches!(mel.kind, MelKind::None) || e < 0.2 || !on {
         return;
     }
     let bpb = st.bpb as f32;
