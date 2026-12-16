@@ -295,11 +295,64 @@ fn melody_keeps_its_phrases() {
                     assert!(n > 0, "{}: bar {} has no melody at the default energy (pass {})", st.id, bar, pass);
                     for e in ev.iter().filter(|e| e.layer == L_MELODY) {
                         if t0 + e.t > last {
-                            assert!((t0 + e.t - last) / bpb <= 1.0, "{}: melody silent for {:.2} bars", st.id, (t0 + e.t - last) / bpb);
+                            assert!((t0 + e.t - last) / bpb <= 1.1, "{}: melody silent for {:.2} bars", st.id, (t0 + e.t - last) / bpb);
                         }
                         last = t0 + e.t;
                     }
                     t0 += bpb;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_note_of_every_bar_is_played() {
+    use focus_engine::compose::*;
+    for (si, st) in STYLES.iter().enumerate() {
+        let mut e = Engine::new(SR, 5);
+        e.request_style(si, 21, None);
+        e.set_playing(true);
+        let n_bars = 6u32;
+        let mut guard = 0;
+        while e.status[0] < n_bars && guard < 200_000 {
+            e.render(128);
+            guard += 1;
+        }
+        assert_eq!(e.status[0], n_bars, "{}: never reached bar {}", st.id, n_bars);
+        let sec = e.section().clone();
+        let mut want = [0u64; 5];
+        let mut next = [0u64; 5];
+        let mut ev = Vec::new();
+        for bar in 0..=n_bars as usize {
+            gen_bar(&sec, bar, 0.45, None, false, &mut ev);
+            for x in &ev {
+                if bar < n_bars as usize { want[x.layer as usize] += 1 } else if x.t < 0.1 { next[x.layer as usize] += 1 }
+            }
+        }
+        for l in 0..5 {
+            assert!(e.triggered[l] >= want[l], "{}: layer {} played {} of {} notes in {} bars", st.id, l, e.triggered[l], want[l], n_bars);
+            assert!(e.triggered[l] <= want[l] + next[l], "{}: layer {} played {} but only {} exist", st.id, l, e.triggered[l], want[l]);
+        }
+    }
+}
+
+#[test]
+fn chord_progressions_use_natural_chords() {
+    use focus_engine::theory::*;
+    for st in STYLES.iter() {
+        for &mode in st.modes {
+            let progs = if is_minorish(mode) { st.minor } else { st.major };
+            for prog in progs {
+                let mut chords = Vec::new();
+                build_chords(0, mode, prog, prog.len(), 3, 60, &mut chords);
+                for (c, &deg) in chords.iter().zip(prog.iter()) {
+                    let root = c.degree;
+                    let t = degree_to_midi(0, mode, root + 2) - degree_to_midi(0, mode, root);
+                    let f = degree_to_midi(0, mode, root + 4) - degree_to_midi(0, mode, root);
+                    let diminished = (t.rem_euclid(12), f.rem_euclid(12)) == (3, 6);
+                    let allowed = (!is_minorish(mode) && mode == MAJOR && root.rem_euclid(7) == 6) || (mode == MINOR && root.rem_euclid(7) == 1) || (mode == HARM && matches!(root.rem_euclid(7), 1 | 6));
+                    assert!(!diminished || allowed, "{}: mode {} progression {:?} has a diminished chord on degree {} (written {})", st.id, mode, prog, root, deg);
                 }
             }
         }

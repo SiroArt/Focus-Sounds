@@ -41,6 +41,8 @@ pub struct Section {
     pub cv: usize,
     pub xv: usize,
     pub bridge: bool,
+    /// classical styles in minor: the V chord is major (raised seventh degree), as in a real cadence
+    pub lead: bool,
 }
 
 impl Section {
@@ -52,6 +54,17 @@ impl Section {
         let bars = st.bars as usize;
         let mut chords = Vec::with_capacity(bars);
         build_chords(key, mode, prog, bars, st.chord_size as usize, st.chord_center, &mut chords);
+        let lead = st.group == 1 && mode == MINOR;
+        if lead {
+            let leading_pc = (key as i32 + MODES[MINOR as usize][6]).rem_euclid(12);
+            for c in chords.iter_mut().filter(|c| c.degree.rem_euclid(7) == 4) {
+                for n in c.notes[..c.n].iter_mut() {
+                    if n.rem_euclid(12) == leading_pc {
+                        *n += 1;
+                    }
+                }
+            }
+        }
         let mut motif = [0i8; 16];
         // a wandering contour that likes the chord tones (offsets in scale steps from the chord root)
         let mut cur: i32 = rng.pick(&[0, 2, 4]);
@@ -82,6 +95,7 @@ impl Section {
             cv: rng.int(8) as usize,
             xv: rng.int(8) as usize,
             bridge: false,
+            lead,
         }
     }
 
@@ -310,7 +324,18 @@ fn gen_hits(st: &Style, hits: Hits, var: usize, c: &Chord, e: f32, min_e: f32, l
             }
         }
         Hits::Pat(patch, pats, oct, strum) => {
-            let cells = clean(pats[var % pats.len()]);
+            let mut cells = clean(pats[var % pats.len()]);
+            // an arpeggio line (digits, no ties) is turned around, shifted or both, differently in every section
+            if layer == L_EXTRA && cells.iter().any(|c| (b'1'..=b'5').contains(c)) && !cells.contains(&b'-') {
+                let k = (var / pats.len()) % 4;
+                if k & 1 == 1 {
+                    cells.reverse();
+                }
+                if k >= 2 {
+                    let sh = cells.len() / 4;
+                    cells.rotate_left(sh);
+                }
+            }
             let n = cells.len();
             let sl = bpb / n as f32;
             for (i, &ch) in cells.iter().enumerate() {
@@ -352,6 +377,18 @@ fn fold(mut m: i32, lo: i32, hi: i32) -> i32 {
     m
 }
 
+/// The chord tone, in scale steps above the chord root, nearest to `off` (triad: 1 3 5 8; a seventh chord adds the 7th).
+fn nearest_tone(off: i32, chord_notes: usize) -> i32 {
+    const TONES: [i32; 6] = [0, 2, 4, 6, 7, 9];
+    let n = match chord_notes {
+        0..=3 => 4,
+        4 => 5,
+        _ => 6,
+    };
+    let set: &[i32] = if chord_notes == 3 { &[0, 2, 4, 7] } else { &TONES[..n] };
+    *set.iter().min_by_key(|t| ((**t - off).abs(), **t)).unwrap()
+}
+
 fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mut Rng, out: &mut Vec<Ev>) {
     let mel = st.melody;
     if matches!(mel.kind, MelKind::None) || e < 0.2 {
@@ -359,7 +396,15 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
     }
     let bpb = st.bpb as f32;
     let base = 60 + sec.key as i32; // degree 0 near middle C
-    let pitch = |off: i32| fold(degree_to_midi(base - 12, sec.mode, c.degree + off), mel.lo, mel.hi) as f32;
+    let lead_pc = (sec.key as i32 + MODES[MINOR as usize][6]).rem_euclid(12);
+    let pitch = |off: i32| {
+        let mut m = fold(degree_to_midi(base - 12, sec.mode, c.degree + off), mel.lo, mel.hi);
+        // over the major V of a minor cadence the melody uses the leading tone too
+        if sec.lead && c.degree.rem_euclid(7) == 4 && m.rem_euclid(12) == lead_pc {
+            m += 1;
+        }
+        m as f32
+    };
     // phrase shape: A A B A'. The tune keeps going bar after bar; the last bar of a phrase is a breath and plays only
     // its first half. The sparse styles are sparse on purpose: single bars are left empty there.
     let pos = bar % 4;
@@ -370,9 +415,25 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
     match mel.kind {
         MelKind::Motif => {
             let rh = sec.rh[if pos == 2 { 1 } else { 0 }];
-            let cells = clean(mel.rhythms[rh % mel.rhythms.len()]);
+            let mut cells = clean(mel.rhythms[rh % mel.rhythms.len()]);
+            // every section bends its rhythm a little (same for each repeat inside the section), so variants differ
+            // in feel and not only in pitch
+            let mut vr = Rng::new(mix(sec.seed as u64 ^ 0x7177, rh as u64 + 31 * (pos == 2) as u64));
+            for i in 1..cells.len() {
+                let tied = cells[i] == b'-' || cells.get(i + 1) == Some(&b'-');
+                if tied {
+                    continue;
+                }
+                let near = |d: usize| (i >= d && cells[i - d] == b'x') || cells.get(i + d) == Some(&b'x');
+                if cells[i] == b'x' && (near(1) || near(2)) && vr.chance(0.22) {
+                    cells[i] = b'.';
+                } else if cells[i] == b'.' && i % 2 == 0 && cells[i - 1] == b'.' && vr.chance(0.14) {
+                    cells[i] = b'x';
+                }
+            }
             let n = cells.len();
             let sl = bpb / n as f32;
+            let spb = (n / st.bpb as usize).max(1);
             let start = if pos == 2 { 8 } else { 0 };
             let mut k = 0;
             for (i, &ch) in cells.iter().enumerate() {
@@ -384,6 +445,10 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
                     len += 1;
                 }
                 let mut off = sec.motif[(start + k) % 16] as i32;
+                // notes on the beat and long notes are chord tones; the notes in between may pass through the scale
+                if i % spb == 0 || len > 1 {
+                    off = nearest_tone(off, c.n);
+                }
                 // the last note of the answer lands on the chord
                 if pos == 3 && i + len >= n - 1 {
                     off = 0;
@@ -397,23 +462,33 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
         MelKind::Run => {
             let n = st.steps as usize;
             let sl = bpb / n as f32;
-            let up = bar % 2 == 0;
-            let top = 5 + (bar % 3) as i32;
+            // direction, height and the chord tones on the beats come from the section, so each variant runs its own line
+            let flip = sec.rh[0] % 2 == 1;
+            let up = (bar % 2 == 0) != flip;
+            let top = 4 + ((bar + sec.rh[1]) % 4) as i32;
+            let lift = (sec.motif[0] as i32).rem_euclid(3);
             for i in 0..n {
-                // a zig-zag through the scale that lands on the chord at the downbeat of each beat group
+                // a zig-zag through the scale that lands on a chord tone at the downbeat of each beat group
                 let phase = (i % 8) as i32;
-                let off = if up { phase.min(7 - phase) * 1 + 2 } else { top - phase.min(7 - phase) };
-                let off = if i % 4 == 0 { *[0, 2, 4].get((i / 4 + bar) % 3).unwrap() + 7 } else { off };
+                let tri = phase.min(7 - phase) * (1 + ((sec.rh[0] / 2) % 2) as i32);
+                let off = if up { tri + 2 + lift } else { top - tri };
+                // on the beat the line settles on the nearest chord tone, nudged by the section's motif, so it never leaps far
+                let off = if i % 4 == 0 { nearest_tone(off + (sec.motif[(i / 4 + bar * 2) % 16] as i32).rem_euclid(3) - 1, c.n) } else { off };
                 let vel = (if i % 4 == 0 { 0.8 } else { 0.6 }) * rng.range(0.92, 1.0);
                 out.push(Ev { t: i as f32 * sl, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: sl * mel.hold } });
             }
         }
         MelKind::Sparse => {
-            let count = if rng.chance(0.5) { 1 } else { 2 };
+            // a few long notes per bar. Where they fall, which chord tones they use and how long they ring is set per
+            // section, so two variants of the same style do not trace the same line.
+            const SPOTS: [[f32; 3]; 5] = [[0.0, 2.0, 3.0], [0.0, 1.5, 3.0], [0.5, 2.0, 3.5], [1.0, 2.5, 0.0], [0.0, 1.0, 2.5]];
+            let spots = SPOTS[sec.rh[0] % SPOTS.len()];
+            let count = 1 + rng.int(2) as usize + (e > 0.6) as usize;
             for k in 0..count {
-                let t = if k == 0 { rng.pick(&[0.0, 0.0, 1.0]) } else { bpb * 0.5 + rng.range(0.0, 1.0).floor() };
-                let off = rng.pick(&[0, 2, 4, 7, 4, 2, 1]);
-                out.push(Ev { t, vel: rng.range(0.5, 0.75), layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: bpb * 0.55 } });
+                let t = (spots[(k + bar) % 3]).min(bpb - 0.5);
+                let off = nearest_tone(sec.motif[(bar * 3 + k) % 16] as i32, c.n);
+                let dur = bpb * (0.35 + 0.1 * ((sec.rh[1] + k) % 5) as f32);
+                out.push(Ev { t, vel: rng.range(0.5, 0.75), layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur } });
             }
         }
         MelKind::None => {}

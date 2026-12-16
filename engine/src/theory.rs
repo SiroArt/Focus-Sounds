@@ -57,7 +57,7 @@ pub fn build_chords(key: u8, mode: u8, progression: &[u8], bars: usize, size: us
     let base = 48 + key as i32;
     let mut prev = center as f32;
     for bar in 0..bars {
-        let degree = progression[bar % progression.len()] as i32;
+        let degree = mode_degree(mode, progression[bar % progression.len()] as i32);
         let mut notes = [0i32; 5];
         let size = size.clamp(3, 5);
         for (i, n) in notes.iter_mut().enumerate().take(size) {
@@ -74,10 +74,32 @@ pub fn build_chords(key: u8, mode: u8, progression: &[u8], bars: usize, size: us
     }
 }
 
-/// Keys that sit well next to each other.
-pub fn related_keys(key: u8, mode: u8) -> [u8; 4] {
-    let rel = if is_minorish(mode) { (key + 3) % 12 } else { (key + 9) % 12 };
+/// Keys that sit well next to each other: the fifth above, the fourth above, the relative key and the same key.
+/// The relative key only makes sense when the quality changes (major to minor or back); otherwise it stays put,
+/// because a minor third up in the same mode is a distant key, not a relative one.
+pub fn related_keys(key: u8, mode: u8, new_mode: u8) -> [u8; 4] {
+    let rel = if is_minorish(mode) == is_minorish(new_mode) {
+        key
+    } else if is_minorish(mode) {
+        (key + 3) % 12
+    } else {
+        (key + 9) % 12
+    };
     [(key + 7) % 12, (key + 5) % 12, rel, key]
+}
+
+/// A progression is written in degrees of a major or natural-minor scale. In some modes the triad on a degree comes out
+/// diminished or minor where the mode wants its bright chord; swap it for the chord that gives the mode its colour.
+fn mode_degree(mode: u8, degree: i32) -> i32 {
+    match (mode, degree) {
+        (LYDIAN, 3) => 1,  // the IV of Lydian is a diminished chord; the II major is its sound
+        (DORIAN, 5) => 3,  // vi of Dorian is diminished; IV major is the Dorian chord
+        (MIXO, 2) => 6,    // iii of Mixolydian is diminished too
+        (MIXO, 4) => 6,    // v of Mixolydian is minor; bVII is the Mixolydian cadence
+        (PHRYGDOM, 2) | (PHRYGDOM, 4) => 1,
+        (PHRYG, 4) => 1,   // v is diminished in Phrygian; bII is its sound
+        _ => degree,
+    }
 }
 
 pub fn hz(midi: f32) -> f32 {

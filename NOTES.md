@@ -43,6 +43,14 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   16 bars); kick and hats keep going. `gen_bar` takes a `fill` flag from the engine.
   `cargo run --release --example phrases -- 0.45` prints silent melody bars and gaps per style.
   `RENDER_SECS=100 cargo run --release --bin render -- <dir> <style>` renders longer than the default 30 s.
+- 2.0.2: the first event of every bar (downbeat kick, bass root, first chord note) used to be dropped whenever the bar
+  rolled over with a hair of beat left over; `tests/engine.rs::every_note_of_every_bar_is_played` counts what is
+  triggered against what `gen_bar` made. Chord degrees that would come out diminished in a mode (Lydian IV, Dorian vi,
+  Mixolydian iii and v, Phrygian v) are swapped for the mode's own chord (`theory::mode_degree`); classical styles in
+  minor get a major V and the leading tone in the melody over it; "related keys" no longer treats a minor third up as
+  the relative key unless the mode flips. Melody: beats and long notes sit on chord tones; every section bends its
+  rhythm; sparse styles place their notes per section; arp lines in `extra` are reversed or rotated per section.
+  The delay time glides (50 ms) instead of jumping. `cargo run --release --example similar` shows how alike variants are.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

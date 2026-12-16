@@ -270,6 +270,7 @@ pub struct Delay {
     r: Vec<f32>,
     i: usize,
     pub time: f32,
+    cur: f32,
     pub feedback: f32,
     lpl: OnePole,
     lpr: OnePole,
@@ -279,14 +280,19 @@ pub struct Delay {
 impl Delay {
     pub fn new(sr: f32) -> Self {
         let n = (sr * 2.5) as usize;
-        Delay { l: vec![0.0; n], r: vec![0.0; n], i: 0, time: 0.375, feedback: 0.38, lpl: OnePole::default(), lpr: OnePole::default(), lp_a: one_pole_coef(3200.0, sr), sr }
+        Delay { l: vec![0.0; n], r: vec![0.0; n], i: 0, time: 0.375, cur: 0.375, feedback: 0.38, lpl: OnePole::default(), lpr: OnePole::default(), lp_a: one_pole_coef(3200.0, sr), sr }
     }
     #[inline]
     pub fn run(&mut self, x: f32) -> (f32, f32) {
         let n = self.l.len();
-        let d = ((self.time * self.sr) as usize).clamp(1, n - 1);
-        let j = (self.i + n - d) % n;
-        let (ol, or) = (self.l[j], self.r[j]);
+        // the delay time glides to a new value (about 50 ms), so a tempo change does not jump the echoes
+        self.cur += (self.time - self.cur) * (1.0 / (0.05 * self.sr));
+        let d = (self.cur * self.sr).clamp(1.0, (n - 2) as f32);
+        let di = d as usize;
+        let fr = d - di as f32;
+        let j0 = (self.i + n - di) % n;
+        let j1 = (self.i + n - di - 1) % n;
+        let (ol, or) = (self.l[j0] * (1.0 - fr) + self.l[j1] * fr, self.r[j0] * (1.0 - fr) + self.r[j1] * fr);
         let fl = self.lpl.lp(or * self.feedback, self.lp_a);
         let fr = self.lpr.lp(ol * self.feedback, self.lp_a);
         self.l[self.i] = flush(x + fl);

@@ -71,6 +71,8 @@ pub struct Engine {
     nan_count: u32,
     clip_count: u32,
     steals: u32,
+    /// notes and hits started per layer (for tests: must equal what the bars contain)
+    pub triggered: [u64; 5],
     peak: f32,
     blocks: u32,
 }
@@ -137,6 +139,7 @@ impl Engine {
             nan_count: 0,
             clip_count: 0,
             steals: 0,
+            triggered: [0; 5],
             peak: 0.0,
             blocks: 0,
         };
@@ -255,7 +258,7 @@ impl Engine {
         let (key, mode, bpm) = (self.cur.key, self.cur.mode, self.cur.bpm);
         let style = if self.cur.bridge { self.after_bridge.as_ref().map(|s| s.style).unwrap_or(self.style) } else { self.cur.style };
         let mut r = Rng::new(mix(seed as u64, 99));
-        let rel = related_keys(key, mode);
+        let rel = related_keys(key, mode, mode);
         let key = if r.chance(0.5) { key } else { rel[r.int(4) as usize] };
         let (lo, hi) = STYLES[style].bpm;
         let bpm = (bpm * r.range(0.95, 1.05)).clamp(lo as f32, hi as f32).round();
@@ -298,7 +301,8 @@ impl Engine {
         gen_bar(&self.cur, self.bar, self.energy, pad.as_ref(), fill, &mut evs);
         self.evs = evs;
         // skip what already sounded earlier in this bar
-        self.ei = self.evs.iter().position(|e| e.t as f64 >= self.beat - 1e-4).unwrap_or(self.evs.len());
+        // at the very start of a bar nothing has sounded yet (notes may sit a hair before the downbeat: jitter)
+        self.ei = if self.beat <= 0.0 { 0 } else { self.evs.iter().position(|e| e.t as f64 >= self.beat - 1e-4).unwrap_or(self.evs.len()) };
     }
     /// After a pad change: rebuild the rest of the current bar so the drums change at once.
     fn regen_remaining(&mut self) {
@@ -309,6 +313,7 @@ impl Engine {
         let old = &self.cur;
         let old_style = old.style;
         let old_bpm = old.bpm;
+        let (old_key, old_mode) = (old.key, old.mode);
         let seed = (self.rng.next() & 0xFF_FFFF) as u32;
         if self.medley {
             let mut cands: Vec<usize> = (0..STYLES.len()).filter(|i| self.mask & (1 << i) != 0).collect();
@@ -320,9 +325,9 @@ impl Engine {
             let fresh: Vec<usize> = cands.iter().copied().filter(|c| !self.recent.iter().rev().take(wait).any(|r| r == c)).collect();
             let pool = if fresh.is_empty() { &cands } else { &fresh };
             let next = pool[self.rng.int(pool.len() as u32) as usize];
-            let rel = related_keys(old.key, old.mode);
-            let key = rel[self.rng.int(4) as usize];
             let mode = self.pick_mode(next);
+            let rel = related_keys(old_key, old_mode, mode);
+            let key = rel[self.rng.int(4) as usize];
             let (lo, hi) = STYLES[next].bpm;
             // keep, double or halve the tempo when the style allows it; otherwise bridge
             let mut bpm = None;
@@ -347,11 +352,11 @@ impl Engine {
             let b = bridge && bridge_gap(old_bpm, bpm);
             (sec, b)
         } else {
-            let rel = related_keys(old.key, old.mode);
-            let key = if self.rng.chance(0.6) { old.key } else { rel[self.rng.int(4) as usize] };
+            let rel = related_keys(old_key, old_mode, old_mode);
+            let key = if self.rng.chance(0.6) { old_key } else { rel[self.rng.int(4) as usize] };
             let (lo, hi) = STYLES[old_style].bpm;
             let bpm = (old_bpm * self.rng.range(0.96, 1.04)).clamp(lo as f32, hi as f32).round();
-            (Section::new(old_style, seed, key, old.mode, bpm), false)
+            (Section::new(old_style, seed, key, old_mode, bpm), false)
         }
     }
 
@@ -396,11 +401,10 @@ impl Engine {
                 }
             }
         }
+        // everything of the new bar starts here, also notes at exactly the downbeat or a hair before it (jitter):
+        // `run_music` plays whatever is due at once
         self.regen_bar();
         self.ei = 0;
-        if self.beat > 0.0 {
-            self.ei = self.evs.iter().position(|e| e.t as f64 >= self.beat).unwrap_or(self.evs.len());
-        }
         // delay repeats on the dotted eighth of the new tempo
         self.dly.time = (60.0 / self.cur_bpm_raw() * 0.75).clamp(0.12, 1.2);
     }
@@ -432,10 +436,15 @@ impl Engine {
         best
     }
 
+    pub fn section(&self) -> &Section {
+        &self.cur
+    }
+
     fn trigger(&mut self, ev: Ev, bpm: f32) {
         if self.muted & (1 << ev.layer) != 0 {
             return;
         }
+        self.triggered[(ev.layer as usize).min(4)] += 1;
         let idx = self.alloc_voice();
         self.age += 1;
         let sr = self.sr;
