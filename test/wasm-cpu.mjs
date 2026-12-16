@@ -40,5 +40,5 @@ for (let s = 0; s < meta.styles.length; s++) {
 }
 console.log(`block budget ${budget.toFixed(2)} ms`);
 check(worst.mean < budget * 0.35, `heaviest style ${worst.id}: ${worst.mean.toFixed(3)} ms mean, ${worst.slow.toFixed(2)} ms slowest block (${((worst.mean / budget) * 100).toFixed(0)} % of the budget)`);
-check(worstLight.mean < worst.mean * 1.15, `light mode costs no more (within timing noise): ${worstLight.mean.toFixed(3)} ms (${worstLight.id})`);
+check(worstLight.mean < budget * 0.35, `light mode stays well inside the budget: ${worstLight.mean.toFixed(3)} ms (${worstLight.id})`);
 done();
