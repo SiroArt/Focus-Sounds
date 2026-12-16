@@ -3,6 +3,7 @@ import { h } from './ui/dom.js';
 import { load, save } from './ui/store.js';
 import { Audio, PARAM, CMD, loadMeta, workerTimers } from './audio.js';
 import { createTimer } from './ui/timer.js';
+import { createTabs } from './ui/tabs.js';
 
 const KEYS_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const LAYERS = ['drums', 'bass', 'chords', 'melody', 'extra'];
@@ -348,9 +349,9 @@ function build() {
   ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
   ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put music sliders and layers back (noise stays as it is)' }, 'Reset');
   ui.title = h('h2', {});
-  ui.sub = h('p.sub', {});
+  ui.sub = h('div.meta', {});
   ui.bars = h('div.bars', {});
-  ui.status = h('p.status', { role: 'status' });
+  ui.status = h('p.muted.status', { role: 'status' });
   ui.next = h('button', { onclick: jump, 'data-key': 'N' }, 'New variation');
   ui.medley = h('button', { onclick: () => setMedley(!state.medley), 'data-key': 'M' });
   ui.music = h('button', {
@@ -391,30 +392,48 @@ function build() {
   });
   ui.softness.title = 'Takes the edge off high notes';
 
-  ui.layers = Object.fromEntries(LAYERS.map((l, i) => [l, h('button', { onclick: () => toggleLayer(l), 'data-key': LAYER_KEYS[i].toUpperCase() }, l)]));
+  ui.layers = Object.fromEntries(LAYERS.map((l, i) => [l, h('button', { onclick: () => toggleLayer(l), 'data-key': LAYER_KEYS[i].toUpperCase(), title: l === 'melody' ? 'The tune' : l === 'extra' ? 'Extra sounds: arps, banjo, shimmer' : `Turn the ${l} off or on` }, l === 'melody' ? 'lead' : l)]));
 
   ui.genres = {};
   ui.groups = {};
-  const genreList = byGroup(STYLES).map(([group, list]) =>
+  const makeCard = (g) => {
+    const include = h('input', { type: 'checkbox', title: 'Include in medley', 'aria-label': `Include ${g.name} in medley`, onchange: () => toggleMedleyGenre(g.id) });
+    const card = h('button.card', { onclick: () => chooseGenre(g.id), title: g.blurb }, h('b', {}, g.name), h('small', {}, g.blurb));
+    ui.genres[g.id] = { card, include };
+    return h('div.cardwrap', {}, card, include);
+  };
+  ui.groupTabs = createTabs(
+    byGroup(STYLES).map(([group, list]) => ({
+      id: group,
+      label: group,
+      badge: list.length,
+      panel: [
+        h('label.grouptick.muted', {}, (ui.groups[group] = h('input', { type: 'checkbox', onchange: () => toggleGroup(group) })), `Include all ${list.length} styles in Medley`),
+        h('div.cards', {}, list.map(makeCard)),
+      ],
+    })),
+    { chips: true, label: 'Style groups' },
+  );
+  // search: results fill the same grid cell as the groups, so the page never changes height
+  ui.hits = h('div.tp.hitsp', {});
+  ui.groupTabs.append(ui.hits);
+  ui.search = h('input', { type: 'search', placeholder: `Search ${STYLES.length} styles`, 'aria-label': 'Search styles', oninput: onSearch });
+  ui.hitButtons = {};
+  const stylesPanel = h(
+    'div',
+    {},
     h(
-      'div.group',
+      'div.stylehead',
       {},
-      h('h4', {}, (ui.groups[group] = h('input', { type: 'checkbox', title: 'Include the whole group in the medley', onchange: () => toggleGroup(group) })), group),
-      h(
-        'div.cards',
-        {},
-        list.map((g) => {
-          const include = h('input', { type: 'checkbox', title: 'Include in medley', onchange: () => toggleMedleyGenre(g.id) });
-          const card = h('button.card', { onclick: () => chooseGenre(g.id), title: g.blurb }, g.name);
-          ui.genres[g.id] = { card, include };
-          return h('div.cardwrap', {}, card, include);
-        }),
-      ),
+      h('label.search', {}, h('span.muted', {}, 'Find'), ui.search),
+      (ui.preset = h('button', { onclick: usePreset, title: "The current style's group and the groups next to it" }, 'Similar to current style')),
     ),
+    h('p.muted.hint', {}, 'The tick boxes choose which styles Medley may use. A group box ticks all of its styles.'),
+    ui.groupTabs,
   );
 
   ui.sounds = {};
-  const mixer = byGroup(SOUNDS).map(([group, list]) =>
+  const columns = byGroup(SOUNDS).map(([group, list]) =>
     h(
       'div',
       {},
@@ -425,6 +444,7 @@ function build() {
           state.ambience[s.id] = v;
           audio.set(PARAM.ambience + i, v);
           persistSoon();
+          renderMix();
         });
         if (s.hint) el.title = s.hint;
         ui.sounds[s.id] = el;
@@ -437,6 +457,7 @@ function build() {
     audio.set(PARAM.ambienceMaster, v);
     persistSoon();
   });
+  const soundsPanel = h('div.sounds', {}, h('div.soundtop', {}, ui.ambVol), h('div.two', {}, columns), h('p.muted.hint', {}, 'Reset never touches noise or nature.'));
 
   ui.favs = h('ul.favs', {});
 
@@ -444,6 +465,7 @@ function build() {
   const padGrid = h(
     'div.pad',
     {},
+    h('div.padrow.head', {}, h('span', {}), Array.from({ length: 16 }, (_, i) => h('span.c', {}, i % 4 === 0 ? String(i / 4 + 1) : ''))),
     PAD_ROWS.map(([id, label]) =>
       h(
         'div.padrow',
@@ -465,6 +487,13 @@ function build() {
     },
   });
   ui.padOn = h('button', { 'data-key': 'P', onclick: () => setPadOn(!state.padOn) });
+  const padPanel = h(
+    'div',
+    {},
+    h('div.row', { style: 'margin-bottom:12px' }, ui.padOn, h('button', { onclick: randomPad, 'data-key': 'B' }, 'Random beat'), h('button', { onclick: clearPad }, 'Clear')),
+    padGrid,
+    h('p.muted.hint', {}, 'Click a step: loud, soft, off. Your beat replaces the drums of whatever is playing.'),
+  );
 
   ui.help = h(
     'dialog',
@@ -473,81 +502,112 @@ function build() {
     h('table', {}, HELP.map(([k, what]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, what)))),
     h('button', { onclick: () => ui.help.close() }, 'Close'),
   );
+  ui.timer = createTimer({
+    pauseSound: state.timerPause,
+    setPauseSound: (on) => ((state.timerPause = on), persist()),
+    clock: workerTimers(),
+    chime: () => audio.chime(),
+    wake: () => boot().catch(() => {}),
+    onFinish: async () => {
+      while (busy) await new Promise((r) => setTimeout(r, 100));
+      if (!playing) return;
+      await setPlaying(false);
+      pausedByTimer = true;
+    },
+    onStart: (phase) => {
+      // a break stays quiet; the next focus phase brings the sound back
+      if (phase === 'Focus' && pausedByTimer) setPlaying(true);
+    },
+  });
+  ui.scenes = {};
+  ui.mix = h('div.mix', {});
+  ui.tabsMain = createTabs(
+    [
+      { id: 'styles', label: 'Styles', panel: stylesPanel },
+      { id: 'sounds', label: 'Sounds', panel: soundsPanel },
+      { id: 'pad', label: 'Beat pad', panel: padPanel },
+      { id: 'saved', label: 'Saved', badge: state.favorites.length, panel: ui.favs },
+    ],
+    { label: 'Music, sounds, beat pad and saved pieces' },
+  );
   app.append(
     ui.help,
-    h('header', {}, h('h1', {}, 'Focus Sounds'), h('p', {}, 'Music and noise made live on this computer. No streams, no audio files.')),
-    h('section.scenes', {}, SCENES.map((s, i) => h('button', { onclick: () => applyScene(s), 'data-key': String(i + 1) }, s.name))),
     h(
-      'section.panel.now',
+      'header.topbar',
       {},
-      h('div.nowtop', {}, ui.play, ui.reset, h('div', {}, ui.title, ui.sub)),
-      ui.bars,
-      h('div.row', {}, ui.next, ui.medley, ui.music, ui.fav),
-      h('div.sliders', {}, ui.musicVol, ui.softness, ui.energy, ui.tempo),
-      h('div.row', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers), ui.light),
-      ui.status,
+      h('div.brand', {}, h('span.logo', {}), h('h1', {}, 'Focus Sounds')),
+      h('div.topcol', {}, h('div.nowinfo', {}, ui.title, ui.sub), ui.bars, h('div.nowplay', {}, ui.play)),
     ),
     h(
-      'div.tools',
+      'div.shell',
       {},
       h(
-        'details.panel',
+        'aside.rail',
         {},
-        h('summary', {}, 'Beat pad'),
-        h('div.row', {}, ui.padOn, h('button', { onclick: randomPad, 'data-key': 'B' }, 'Random beat'), h('button', { onclick: clearPad }, 'Clear')),
-        padGrid,
-        h('p.muted', {}, 'Click a step: loud, soft, off. Your beat replaces the drums of whatever is playing.'),
-      ),
-    ),
-    h(
-      'main',
-      {},
-      h(
-        'div.left',
-        {},
+        h('h4', { style: 'padding:0 10px' }, 'Scenes'),
+        h('nav.vlist', { 'aria-label': 'Scenes' }, SCENES.map((s, i) => (ui.scenes[s.name] = h('button', { onclick: () => applyScene(s), 'data-key': String(i + 1) }, h('span', {}, s.name))))),
+        ui.timer,
         h(
-          'section.panel',
+          'footer.railfoot',
           {},
-          h('h3', {}, 'Music'),
-          h('p.muted', {}, 'With Medley on, the tick boxes choose which styles it uses; a group box ticks all of its styles.'),
-          (ui.preset = h('button', { onclick: usePreset, title: "The current style's group and the groups next to it" }, 'Similar to current style')),
-          genreList,
+          'Press ',
+          h('kbd', {}, 'H'),
+          ' for keyboard controls.',
+          h('br'),
+          'Rust engine, running as WebAssembly.',
+          h('br'),
+          h('a', { href: 'https://github.com/SiroArt/Focus-Sounds' }, 'Source'),
+          ' · ',
+          h('a', { href: 'https://github.com/SiroArt/Focus-Sounds/blob/main/LICENSE' }, 'AGPL-3.0-or-later'),
+          h('span.v.version', { title: `Focus Sounds ${__APP_VERSION__} (build ${__APP_COMMIT__})` }, `v${__APP_VERSION__}`),
         ),
       ),
       h(
-        'div.right',
+        'main',
         {},
-        h('section.panel', {}, h('h3', {}, 'Noise & nature'), ui.ambVol, mixer),
-        (ui.timer = createTimer({
-          pauseSound: state.timerPause,
-          setPauseSound: (on) => ((state.timerPause = on), persist()),
-          clock: workerTimers(),
-          chime: () => audio.chime(),
-          wake: () => boot().catch(() => {}),
-          onFinish: async () => {
-            while (busy) await new Promise((r) => setTimeout(r, 100));
-            if (!playing) return;
-            await setPlaying(false);
-            pausedByTimer = true;
-          },
-          onStart: (phase) => {
-            // a break stays quiet; the next focus phase brings the sound back
-            if (phase === 'Focus' && pausedByTimer) setPlaying(true);
-          },
-        })),
-        h('section.panel', {}, h('h3', {}, 'Saved pieces'), ui.favs),
+        h(
+          'section.panel.hero',
+          {},
+          h('h4.eyebrow2', {}, 'Playback'),
+          h('div.controls', {}, h('div.seg', {}, ui.next, ui.fav, ui.medley, ui.music)),
+          h('div.slidehead', {}, h('h4', {}, 'Tuning ', h('span.muted', { style: 'text-transform:none;letter-spacing:0;font-weight:400' }, '· sliders and layers')), ui.reset),
+          h('div.sliders', {}, ui.musicVol, ui.energy, ui.softness, ui.tempo),
+          h('div.seg.layers.tuninglayers', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers), ui.light),
+          ui.mix,
+          ui.status,
+        ),
+        h('section.panel', {}, ui.tabsMain),
       ),
     ),
-    h(
-      'footer',
-      {},
-      'Press H for all keyboard controls. Engine written in Rust, running as WebAssembly. ',
-      h('a', { href: 'https://github.com/SiroArt/Focus-Sounds' }, 'Source code on GitHub'),
-      ' · ',
-      h('a', { href: 'https://github.com/SiroArt/Focus-Sounds/blob/main/LICENSE' }, 'AGPL-3.0-or-later'),
-      '.',
-      h('span.version', { title: `Focus Sounds ${__APP_VERSION__} (build ${__APP_COMMIT__})` }, `v${__APP_VERSION__}`),
-    ),
+  );
+}
+
+function onSearch() {
+  const q = ui.search.value.trim().toLowerCase();
+  ui.groupTabs.classList.toggle('searching', q !== '');
+  ui.hits.replaceChildren();
+  ui.hitButtons = {};
+  if (!q) return;
+  const found = STYLES.filter((g) => `${g.name} ${g.blurb} ${g.group}`.toLowerCase().includes(q));
+  ui.hits.append(
+    found.length
+      ? h(
+          'div.cards',
+          {},
+          found.map((g) => (ui.hitButtons[g.id] = h('button.hit', { onclick: () => chooseGenre(g.id), title: g.blurb }, h('b', {}, g.name), h('small', {}, `${g.group} · ${g.blurb}`)))),
+        )
+      : h('p.muted.nohits', {}, 'No style matches.'),
+  );
+  render();
+}
+
+/** The noise and nature that are on, as chips; a link to the place to change them. */
+function renderMix() {
+  const on = SOUNDS.filter((s) => (state.ambience[s.id] ?? 0) > 0.004);
+  ui.mix.replaceChildren(
+    h('span.muted', {}, 'Mix'),
+    ...(on.length ? on.map((s) => h('span.chip', {}, s.name, h('b', {}, `${Math.round(state.ambience[s.id] * 100)}%`))) : [h('span.none', {}, 'No noise or nature')]),
+    h('button.go', { onclick: () => ui.tabsMain.select('sounds', true) }, 'Edit in Sounds'),
   );
 }
 
@@ -558,11 +618,13 @@ function syncSliders() {
   ui.tempo.set(state.tempo);
   ui.softness.set(state.softness);
   ui.ambVol.set(state.ambienceVolume);
+  renderMix();
 }
 
 const setText = (node, value) => {
   if (node.textContent !== value) node.textContent = value;
 };
+let shownChips = '';
 let shownBars = -1;
 let shownBar = -2;
 let shownSection = -1;
@@ -571,12 +633,17 @@ function renderNow() {
   const p = now();
   const next = playing && p.pending >= 0 ? STYLES[p.pending].name : '';
   setText(ui.title, state.musicOn ? STYLES[p.idx]?.name ?? '' : 'Ambience only');
-  setText(
-    ui.sub,
-    !state.musicOn || p.key < 0
-      ? ''
-      : `${KEYS_NAMES[p.key]} ${modeName(p.mode)} · ${Math.round(p.bpm * state.tempo)} bpm · seed ${p.seed}${p.bridge ? ' · handing over to the next section' : ''}${state.padOn ? ' · drums from your beat pad (P)' : ''}${next ? ` · changing to ${next}` : ''}`,
-  );
+  const chips = !state.musicOn || p.key < 0 ? [] : [`${KEYS_NAMES[p.key]} ${modeName(p.mode)}`, `${Math.round(p.bpm * state.tempo)} bpm`, `seed ${p.seed}`, `phrase ${Math.max(0, p.bar) + 1} / ${p.bars}`];
+  if (state.musicOn && p.key >= 0) {
+    if (p.bridge) chips.push('handing over to the next section');
+    if (state.padOn) chips.push('drums from your beat pad (P)');
+    if (next) chips.push(`changing to ${next}`);
+  }
+  const chipKey = chips.join('|');
+  if (chipKey !== shownChips) {
+    shownChips = chipKey;
+    ui.sub.replaceChildren(...chips.map((c) => h('span', {}, c)));
+  }
   const count = state.musicOn && p.key >= 0 ? p.bars : 0;
   if (shownBars !== count) {
     ui.bars.replaceChildren(...Array.from({ length: count }, () => h('i', {})));
@@ -602,17 +669,19 @@ function render() {
   LAYERS.forEach((l, i) => ui.layers[l].classList.toggle('active', !muted.has(l) && !!(layerMask & (1 << i)) && !(l === 'drums' && state.padOn)));
   const currentId = ids[p.pending >= 0 ? p.pending : p.idx];
   for (const [id, { card, include }] of Object.entries(ui.genres)) {
-    card.classList.toggle('active', id === currentId && state.musicOn);
+    const cur = id === currentId && state.musicOn;
+    card.classList.toggle('active', cur);
+    card.classList.toggle('current', cur);
     include.checked = state.medleyGenres.includes(id);
-    include.hidden = !state.medley;
   }
+  for (const [id, hit] of Object.entries(ui.hitButtons ?? {})) hit.classList.toggle('current', id === currentId && state.musicOn);
   for (const [group, box] of Object.entries(ui.groups)) {
     const on = STYLES.filter((g) => g.group === group).map((g) => state.medleyGenres.includes(g.id));
     box.checked = on.every(Boolean);
     box.indeterminate = !box.checked && on.some(Boolean);
-    box.hidden = !state.medley;
   }
   ui.preset.hidden = !state.medley;
+  for (const [name, btn] of Object.entries(ui.scenes)) btn.classList.toggle('active', state.scene === name);
   for (const [id] of PAD_ROWS) ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
   ui.light.textContent = state.light ? 'Light mode: on' : 'Light mode: off';
   ui.light.classList.toggle('active', state.light);
@@ -624,12 +693,14 @@ function render() {
           h(
             'li',
             {},
-            h('button.link', { onclick: () => playFavorite(f) }, `${f.label} · #${f.seed}`),
+            h('button.link', { onclick: () => playFavorite(f) }, h('b', {}, f.label.split(' · ')[0]), h('span.muted', {}, `${f.label.split(' · ').slice(1).join(' · ')} · #${f.seed}`)),
             h('button.link', { 'aria-label': 'Remove', onclick: () => (state.favorites.splice(i, 1), persist(), render()) }, '✕'),
           ),
         )
       : [h('li.muted', {}, 'Press F to save a piece you like.')]),
   );
+  ui.tabsMain.badge('saved', state.favorites.length);
+  renderMix();
   renderNow();
 }
 
@@ -715,12 +786,19 @@ const KEYS = {
   ...Object.fromEntries(SCENES.map((scene, i) => [String(i + 1), () => applyScene(scene)])),
 };
 
+const TEXT_FIELD = 'input[type=text], input[type=number], input[type=search], textarea';
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key.toLowerCase();
   const target = e.target;
-  if (target.matches('input[type=text], input[type=number]')) {
-    if (key === 'escape') target.blur();
+  if (target.matches(TEXT_FIELD)) {
+    if (key === 'escape') {
+      if (target === ui.search && target.value) {
+        target.value = '';
+        onSearch();
+      }
+      target.blur();
+    } else if (key === 'enter' && target === ui.search) Object.values(ui.hitButtons)[0]?.click();
     return;
   }
   // a focused slider keeps its own arrow keys
@@ -728,13 +806,22 @@ document.addEventListener('keydown', (e) => {
   if (key === 'escape') return target.blur?.();
   if (ui.help.open && key !== 'h') return;
   if (key === ' ') {
-    if (target.matches('summary, input[type=checkbox]')) return;
-    e.preventDefault(); // Space is always play/pause, also while a button has focus
+    // Space is always play/pause: on a button, a tab, a tick box, a slider or the page itself, and it never scrolls
+    e.preventDefault();
     if (!e.repeat) setPlaying(!playing);
   } else if (KEYS[key] || key === '?') {
     e.preventDefault();
     (KEYS[key] ?? KEYS.h)();
   }
+});
+// Firefox presses a focused button on the release of Space: keep it from doing that
+document.addEventListener('keyup', (e) => {
+  if (e.key === ' ' && !e.target.matches(TEXT_FIELD)) e.preventDefault();
+});
+// a tick box or a fold that was clicked gives up the focus, so that Space is not taken by it afterwards
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t instanceof Element && t.matches('input[type=checkbox], summary')) setTimeout(() => t.blur());
 });
 
 if (navigator.mediaSession) {

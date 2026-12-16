@@ -9,11 +9,12 @@ const { server, url } = await serve('dist');
 const browser = await launch();
 try {
   const page = await browser.newPage();
+  await page.setViewport({ width: 1300, height: 900 });
   await page.goto(url);
   await page.waitForSelector('footer .version');
   const shown = await page.$eval('footer .version', (el) => ({ text: el.textContent, box: el.getBoundingClientRect().toJSON(), win: [innerWidth, innerHeight] }));
   check(shown.text === `v${version}`, `version shown: ${shown.text} (package.json ${version})`);
-  check(shown.box.right > shown.win[0] - 40 && shown.box.bottom > shown.win[1] - 40, 'version sits in the bottom right corner');
+  check(shown.box.right < 270 && shown.box.bottom > shown.win[1] - 120 && shown.box.bottom <= shown.win[1], 'version sits at the foot of the rail');
   const cached = await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
     await new Promise((r) => (navigator.serviceWorker.controller ? r() : navigator.serviceWorker.addEventListener('controllerchange', r)));

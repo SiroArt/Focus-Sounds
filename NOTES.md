@@ -76,6 +76,13 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   tropical or snowy sleigh bells). `Style::toon` and `Style::leads` carry this. Still missing from V1: organ lead and
   organ pah for the spooky world, glockenspiel for the snowy world, the mallets layer, per-world band order.
   Styles with different step grids (16 vs 12) do not overlap in a hand-over.
+- 2.2.0: new page design ("Rail", graphite), from `~/Projects/Focus-Sounds-Mockups/c/HANDOFF.md`: pinned top bar with the
+  style, info chips and Pause; a rail with scenes (keys 1-8), the timer and the footer; one panel for playback, tuning and
+  mix; tabs for Styles / Sounds / Beat pad / Saved (`web/ui/tabs.js`). Rules kept by `test/layout.mjs`: Space always plays or
+  pauses and never scrolls (from a button, tab, tick box, slider, fold or the page; the search field keeps its spaces; tick
+  boxes and folds give up the focus after a click, keyup of Space is swallowed for Firefox); all tab panels share one grid
+  cell so nothing jumps when a tab or group is chosen (search results fill the same cell). Dark only. The engine was not touched.
+  Differences from the mockup: all five layers are shown (drums, bass, chords, lead, extra), Beat pad has seven rows.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

@@ -23,7 +23,7 @@ await page.goto(`${url}#junk`);
 await page.waitForFunction('window.__app');
 check(await page.evaluate(() => document.querySelectorAll('.card').length === 31), '31 style buttons from the engine');
 check(await page.evaluate(() => document.querySelectorAll('.slider').length >= 16), 'sliders present');
-check(await page.$eval('footer a[href="https://github.com/SiroArt/Focus-Sounds"]', (a) => a.textContent === 'Source code on GitHub'), 'footer links to the source repository');
+check(await page.$eval('footer a[href="https://github.com/SiroArt/Focus-Sounds"]', (a) => a.textContent === 'Source'), 'footer links to the source repository');
 check(await page.evaluate(() => window.__app.state.genreId === 'lofi'), 'a broken old save falls back to defaults');
 await mkdir(join(root, 'test/out'), { recursive: true });
 await page.screenshot({ path: join(root, 'test/out/ui-start.png'), fullPage: true });
@@ -59,7 +59,7 @@ check(await page.evaluate(() => window.__app.isPlaying()), 'scene starts playbac
 const a1 = await audible(1500);
 check(a1.rms > 0.03 && a1.peak < 0.95, `audible, not clipped (rms ${a1.rms.toFixed(3)}, peak ${a1.peak.toFixed(2)})`);
 check((await text('h2')) === 'Lo-Fi Focus', 'title shows the style');
-check(/bpm · seed \d+/.test(await text('p.sub')), `sub line: ${await text('p.sub')}`);
+check(/\d+ bpm/.test(await text('.meta')) && /seed \d+/.test(await text('.meta')) && /phrase \d+ \/ 8/.test(await text('.meta')), `info chips: ${await text('.meta')}`);
 check((await page.$$eval('.bars i', (b) => b.length)) === 8, 'eight bar markers');
 
 // hidden tab: the user works in other windows
@@ -89,9 +89,9 @@ check((await audible()).rms > 0.03, 'audible after new variation');
 
 // styles: choose one, see it, hear it
 await click('Techno').catch(() => {});
-await page.evaluate(() => [...document.querySelectorAll('.card')].find((b) => b.textContent === 'Minimal Techno').click());
+await page.evaluate(() => [...document.querySelectorAll('.card')].find((b) => b.querySelector('b').textContent === 'Minimal Techno').click());
 await sleep(1200);
-check((await text('p.sub')).includes('changing to Minimal Techno') || (await text('h2')) === 'Minimal Techno', 'choosing a style announces the change at the bar line');
+check((await text('.meta')).includes('changing to Minimal Techno') || (await text('h2')) === 'Minimal Techno', 'choosing a style announces the change at the bar line');
 await sleep(7000);
 check((await text('h2')) === 'Minimal Techno', 'style change arrives');
 check((await audible()).rms > 0.03, 'techno audible');
@@ -116,13 +116,13 @@ await click('Clear');
 await click('Save');
 check(await page.evaluate(() => window.__app.state.favorites.length === 1), 'favourite saved');
 const fav = await page.evaluate(() => window.__app.state.favorites[0]);
-await click('Overworld Adventure').catch(() => page.evaluate(() => [...document.querySelectorAll('.card')].find((b) => b.textContent === 'Overworld Adventure').click()));
+await click('Overworld Adventure').catch(() => page.evaluate(() => [...document.querySelectorAll('.card')].find((b) => b.querySelector('b').textContent === 'Overworld Adventure').click()));
 await sleep(8000);
 await page.evaluate(() => document.querySelector('.favs .link').click());
 await sleep(8000);
 const sf = await status();
 check(sf[5] === fav.seed && sf[2] === fav.keyPc, `saved piece comes back with its seed and key (seed ${sf[5]}, key ${sf[2]})`);
-check((await text('p.sub')).includes(`seed ${fav.seed}`), 'seed shown');
+check((await text('.meta')).includes(`seed ${fav.seed}`), 'seed shown');
 
 // layers
 await page.evaluate(() => document.querySelector('[data-key=Q]').click());
@@ -148,7 +148,8 @@ await page.evaluate(() => {
   e.value = 0.9;
   e.dispatchEvent(new Event('input'));
 });
-await click('Reset');
+await page.evaluate(() => document.querySelector('button.reset').scrollIntoView({ block: 'center' }));
+await page.click('button.reset');
 const after = await page.evaluate(() => ({ rain: window.__app.state.ambience.rain, energy: window.__app.state.energy, master: window.__app.state.ambienceVolume }));
 check(after.rain === 0.4 && after.master === 0.7, 'reset does not touch noise or nature');
 check(after.energy < 0.8, 'reset moves music sliders back');
@@ -156,10 +157,10 @@ check(after.energy < 0.8, 'reset moves music sliders back');
 // noise and nature: each one audible on its own, nothing else playing
 check((await page.evaluate(() => Object.keys(window.__app.ui.sounds).length)) === 12, '12 noise and nature sliders');
 await page.evaluate(() => document.querySelector('[data-key=U]').click()); // music off
-const names = await page.evaluate(() => [...document.querySelectorAll('.right h4 ~ label.slider input')].map((i) => i.getAttribute('aria-label')));
+const names = await page.evaluate(() => [...document.querySelectorAll('.sounds h4 ~ label.slider input')].map((i) => i.getAttribute('aria-label')));
 for (const [k, name] of names.entries()) {
   await page.evaluate((nm) => {
-    for (const i of document.querySelectorAll('.right label.slider input')) {
+    for (const i of document.querySelectorAll('.sounds label.slider input')) {
       const lab = i.getAttribute('aria-label');
       if (lab === 'All ambience') continue;
       i.value = lab === nm ? 0.8 : 0;
@@ -171,7 +172,7 @@ for (const [k, name] of names.entries()) {
   check(m.rms > 0.004 && m.peak < 0.95 && Number.isFinite(m.rms), `${name}: rms ${m.rms.toFixed(3)} peak ${m.peak.toFixed(2)}`);
 }
 await page.evaluate(() => {
-  for (const i of document.querySelectorAll('.right label.slider input')) if (i.getAttribute('aria-label') !== 'All ambience') ((i.value = 0), i.dispatchEvent(new Event('input')));
+  for (const i of document.querySelectorAll('.sounds label.slider input')) if (i.getAttribute('aria-label') !== 'All ambience') ((i.value = 0), i.dispatchEvent(new Event('input')));
 });
 await sleep(1500);
 check((await audible(800)).rms < 0.002, 'all sliders at zero: silence');
@@ -203,7 +204,7 @@ await press('KeyZ');
 
 // timer
 await sleep(500);
-await click('Start timer');
+await click('Start');
 await page.evaluate(() => window.__app.ui.timer.finishIn(1500));
 await sleep(4000);
 check(!(await page.evaluate(() => window.__app.isPlaying())), 'timer end pauses the sound');
