@@ -7,6 +7,10 @@ import { installProbe, patchScheduledStarts, removeProbe } from './audio-probe.j
 let repl = null;
 let master = null; // music volume (noise has its own path)
 let analyser = null;
+// Only catches the rare peak. At -8 dB it worked on every loud passage once the music volume was past ~0.8: the compressor
+// followed the kick and bass within a few milliseconds and bent the waveform (3-8 % distortion in every style tried, a
+// rough "crackle" on small speakers); at -4 dB the same music passes through unchanged and the peaks stay below 0.9.
+const LIMITER = { threshold: -4, knee: 6, ratio: 12, attack: 0.003, release: 0.2 };
 let reverbCache = null;
 let outputTap = null;
 let limiterNode = null;
@@ -64,7 +68,7 @@ function createWorkerTimers() {
 function makeChain(ctx, masterGain = 0) {
   return {
     master: new GainNode(ctx, { gain: masterGain }), // live: fade up from silence, never down from full
-    limiterNode: new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 12, attack: 0.003, release: 0.2 }),
+    limiterNode: new DynamicsCompressorNode(ctx, LIMITER),
     shelf: new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 2500, gain: 0 }),
     lowpass: new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3 }), // Q is in dB: no peak
   };
@@ -106,11 +110,12 @@ export async function initPlayer() {
 export function applyLimiter() {
   if (!limiterNode) return;
   if (debugSettings.limiter) {
-    limiterNode.threshold.value = -8;
-    limiterNode.knee.value = 6;
-    limiterNode.ratio.value = 12;
-    limiterNode.attack.value = 0.003;
-    limiterNode.release.value = 0.2;
+    const l = { ...LIMITER, ...globalThis.__limiter }; // __limiter: experiments only
+    limiterNode.threshold.value = l.threshold;
+    limiterNode.knee.value = l.knee;
+    limiterNode.ratio.value = l.ratio;
+    limiterNode.attack.value = l.attack;
+    limiterNode.release.value = l.release;
   } else {
     // Ratio 1 and zero threshold is a transparent compressor, avoiding graph reconnection.
     limiterNode.threshold.value = 0;

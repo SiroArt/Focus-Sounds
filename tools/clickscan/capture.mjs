@@ -49,6 +49,7 @@ try {
   const page = await browser.newPage();
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) || /skip|too late|past|fail|stall/i.test(m.text()) ? consoleLines.push(`[${m.type()}] ${m.text().slice(0, 200)}`) : 0);
   page.on('pageerror', (e) => consoleLines.push(`[pageerror] ${e.message}`));
+  if (process.env.PATCH) await page.evaluateOnNewDocument(process.env.PATCH);
   await page.evaluateOnNewDocument((seedValue, stateOverride) => {
     let a = seedValue >>> 0;
     Math.random = () => {
@@ -59,6 +60,11 @@ try {
     };
     localStorage.setItem('focus-sounds.v1', JSON.stringify({ genreId: 'lofi', medley: true, musicOn: true, ambience: {}, ...JSON.parse(stateOverride) }));
     window.__starts = [];
+    if (JSON.parse(stateOverride).__watchSwaps !== false) {
+      window.__swaps = [];
+      const d = Object.getOwnPropertyDescriptor(ConvolverNode.prototype, 'buffer');
+      Object.defineProperty(ConvolverNode.prototype, 'buffer', { ...d, set(v) { window.__swaps.push([Math.round(this.context.currentTime * 1000) / 1000, v?.length ?? null]); return d.set.call(this, v); } });
+    }
     const start = AudioScheduledSourceNode.prototype.start;
     AudioScheduledSourceNode.prototype.start = function (when, ...rest) {
       const t = when || this.context.currentTime;
@@ -140,11 +146,12 @@ try {
     const stats = window.__app.player.schedulerStats();
     window.__tap.disconnect();
     await window.__pending;
-    return { stats, starts: window.__starts, tapStart: window.__tapStart };
+    return { stats, starts: window.__starts, tapStart: window.__tapStart, swaps: window.__swaps };
   });
   // the last partial second stays in the worklet: acceptable, we only compare whole seconds
   await new Promise((r) => sink.live.end(r));
   fs.writeFileSync(join(outDir, 'starts-live.json'), JSON.stringify(end.starts));
+  fs.writeFileSync(join(outDir, 'swaps.json'), JSON.stringify(end.swaps ?? []));
   await page.keyboard.press('Space');
   await sleep(500);
   recorder?.kill('SIGINT');

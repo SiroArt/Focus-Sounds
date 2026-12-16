@@ -16,11 +16,11 @@ const server = http.createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/chromium', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
 const page = await browser.newPage();
-await page.evaluateOnNewDocument((seedValue) => {
+await page.evaluateOnNewDocument((seedValue, process_genre) => {
   let a = seedValue >>> 0;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  localStorage.setItem('focus-sounds.v1', JSON.stringify({ genreId: 'lofi', medley: true, musicOn: true, ambience: {} }));
-}, Number(seedArg));
+  localStorage.setItem('focus-sounds.v1', JSON.stringify({ genreId: process_genre, medley: false, musicOn: true, ambience: {} }));
+}, Number(seedArg), process.env.GENRE ?? 'lofi');
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
 await page.waitForFunction('window.__app && window.__test');
 await page.evaluate(() => document.body.click());
