@@ -1,0 +1,419 @@
+//! Turns a style, a seed and a chord plan into the notes of one bar. Pure: the same inputs always give the same bar.
+use crate::patches::*;
+use crate::rng::{mix, Rng};
+use crate::styles::*;
+use crate::synth::{Patch, Perc};
+use crate::theory::*;
+
+pub const L_DRUMS: u8 = 0;
+pub const L_BASS: u8 = 1;
+pub const L_CHORDS: u8 = 2;
+pub const L_MELODY: u8 = 3;
+pub const L_EXTRA: u8 = 4;
+
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Note { patch: &'static Patch, midi: f32, dur: f32 },
+    Hit { perc: &'static Perc, pan: f32 },
+}
+#[derive(Clone, Copy)]
+pub struct Ev {
+    pub t: f32,
+    pub vel: f32,
+    pub layer: u8,
+    pub kind: Kind,
+}
+
+#[derive(Clone)]
+pub struct Section {
+    pub style: usize,
+    pub seed: u32,
+    pub key: u8,
+    pub mode: u8,
+    pub bpm: f32,
+    pub bpm_from: f32,
+    pub bars: usize,
+    pub chords: Vec<Chord>,
+    pub motif: [i8; 16],
+    pub rh: [usize; 2],
+    pub dv: usize,
+    pub bv: usize,
+    pub cv: usize,
+    pub xv: usize,
+    pub bridge: bool,
+}
+
+impl Section {
+    pub fn new(style: usize, seed: u32, key: u8, mode: u8, bpm: f32) -> Section {
+        let st = &STYLES[style];
+        let mut rng = Rng::new(mix(seed as u64, 77 + style as u64));
+        let progs = if is_minorish(mode) { st.minor } else { st.major };
+        let prog = rng.pick(progs);
+        let bars = st.bars as usize;
+        let mut chords = Vec::with_capacity(bars);
+        build_chords(key, mode, prog, bars, st.chord_size as usize, st.chord_center, &mut chords);
+        let mut motif = [0i8; 16];
+        // a wandering contour that likes the chord tones (offsets in scale steps from the chord root)
+        let mut cur: i32 = rng.pick(&[0, 2, 4]);
+        for m in motif.iter_mut() {
+            let r = rng.f();
+            let step = if r < 0.34 { 1 } else if r < 0.68 { -1 } else if r < 0.8 { 0 } else if r < 0.9 { 2 } else { -2 };
+            cur = (cur + step).clamp(-2, 7);
+            if rng.chance(0.3) {
+                cur = rng.pick(&[0, 2, 4, 7]);
+            }
+            *m = cur as i8;
+        }
+        let nr = st.melody.rhythms.len().max(1);
+        let rh = [rng.int(nr as u32) as usize, rng.int(nr as u32) as usize];
+        Section {
+            style,
+            seed,
+            key,
+            mode,
+            bpm,
+            bpm_from: bpm,
+            bars,
+            chords,
+            motif,
+            rh,
+            dv: rng.int(8) as usize,
+            bv: rng.int(8) as usize,
+            cv: rng.int(8) as usize,
+            xv: rng.int(8) as usize,
+            bridge: false,
+        }
+    }
+
+    /// Two quiet bars on the way to the next section: its first chord and its fifth.
+    pub fn bridge(next: &Section, from_bpm: f32) -> Section {
+        let st = &STYLES[next.style];
+        let mut chords = Vec::with_capacity(2);
+        build_chords(next.key, next.mode, &[0, 4], 2, 3, st.chord_center.min(58), &mut chords);
+        let mut s = next.clone();
+        s.chords = chords;
+        s.bars = 2;
+        s.bridge = true;
+        s.bpm_from = from_bpm;
+        s
+    }
+}
+
+pub struct Pad {
+    pub rows: [[u8; 16]; 7],
+}
+
+const ROW_MIN: [f32; 10] = [0.0, 0.1, 0.3, 0.16, 0.38, 0.1, 0.5, 0.3, 0.2, 0.35];
+
+fn clean(s: &str) -> Vec<u8> {
+    s.bytes().filter(|b| *b != b' ').collect()
+}
+
+/// Notes of one bar. `energy` 0..1.
+pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, out: &mut Vec<Ev>) {
+    out.clear();
+    let st = &STYLES[sec.style];
+    let bpb = st.bpb as f32;
+    let e = energy.clamp(0.0, 1.0);
+    let chord = sec.chords[bar % sec.chords.len()];
+    let next_chord = sec.chords[(bar + 1) % sec.chords.len()];
+    if sec.bridge {
+        bridge_bar(sec, &chord, bpb, out);
+        return;
+    }
+    let lr = |l: u8| Rng::new(mix(sec.seed as u64 ^ 0xABCD, (bar as u64) << 8 | l as u64));
+    gen_drums(sec, st, bar, e, pad, &mut lr(L_DRUMS), out);
+    gen_bass(sec, st, &chord, &next_chord, e, &mut lr(L_BASS), out);
+    gen_hits(st, st.chords, sec.cv, &chord, e, 0.0, L_CHORDS, &mut lr(L_CHORDS), out);
+    gen_melody(sec, st, &chord, bar, e, &mut lr(L_MELODY), out);
+    gen_hits(st, st.extra, sec.xv, &chord, e, 0.35, L_EXTRA, &mut lr(L_EXTRA), out);
+    out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
+}
+
+fn bridge_bar(sec: &Section, chord: &Chord, bpb: f32, out: &mut Vec<Ev>) {
+    let _ = sec;
+    for i in 0..chord.n {
+        out.push(Ev { t: i as f32 * 0.06, vel: 0.8, layer: L_CHORDS, kind: Kind::Note { patch: &PAD_SOFT, midi: chord.notes[i] as f32, dur: bpb * 1.1 } });
+    }
+    out.push(Ev { t: 0.0, vel: 0.7, layer: L_BASS, kind: Kind::Note { patch: &SUB, midi: (chord.root.min(40)) as f32 + 0.0, dur: bpb } });
+}
+
+fn step_time(st: &Style, i: usize, n: usize, human: &mut Rng) -> f32 {
+    let sl = st.bpb as f32 / n as f32;
+    let mut t = i as f32 * sl;
+    if n == 16 && i % 2 == 1 {
+        t += st.swing * sl;
+    }
+    t + human.range(-0.004, 0.004)
+}
+
+fn gen_drums(sec: &Section, st: &Style, bar: usize, e: f32, pad: Option<&Pad>, rng: &mut Rng, out: &mut Vec<Ev>) {
+    let bpb = st.bpb as f32;
+    let fill = st.fill && bar % 8 == 7 && e > 0.3 && pad.is_none();
+    let cut = if fill { bpb * 0.75 } else { f32::MAX };
+    if let Some(p) = pad {
+        for (r, row) in p.rows.iter().enumerate() {
+            for (i, &c) in row.iter().enumerate() {
+                if c == 0 {
+                    continue;
+                }
+                let t = i as f32 * bpb / 16.0;
+                let vel = if c == 2 { 0.95 } else { 0.5 } * rng.range(0.92, 1.0);
+                out.push(Ev { t, vel, layer: L_DRUMS, kind: Kind::Hit { perc: st.kit.row[r], pan: 0.0 } });
+            }
+        }
+        return;
+    }
+    if st.drums.is_empty() || e < 0.04 {
+        return;
+    }
+    let grid = &st.drums[sec.dv % st.drums.len()];
+    for (r, pat) in grid.iter().enumerate() {
+        if pat.is_empty() || e < ROW_MIN[r] {
+            continue;
+        }
+        let cells = clean(pat);
+        let n = cells.len();
+        for (i, &c) in cells.iter().enumerate() {
+            if c == b'.' || c == b'-' {
+                continue;
+            }
+            let t = step_time(st, i, n, rng);
+            if t >= cut {
+                continue;
+            }
+            let base = if c == b'x' { 0.92 } else { 0.5 };
+            let vel = base * rng.range(0.9, 1.02) * (0.85 + 0.15 * e);
+            out.push(Ev { t: t.max(0.0), vel, layer: L_DRUMS, kind: Kind::Hit { perc: st.kit.row[r], pan: 0.0 } });
+        }
+    }
+    if fill {
+        // a soft roll that grows towards the next bar
+        let n = 6;
+        for k in 0..n {
+            let t = bpb * 0.75 + k as f32 * (bpb * 0.25) / n as f32;
+            let vel = 0.35 + 0.5 * k as f32 / n as f32;
+            let perc = if k % 2 == 0 { st.kit.row[1] } else { st.kit.row[6] };
+            out.push(Ev { t, vel, layer: L_DRUMS, kind: Kind::Hit { perc, pan: 0.0 } });
+        }
+        out.push(Ev { t: bpb * 0.75, vel: 0.7, layer: L_DRUMS, kind: Kind::Hit { perc: st.kit.row[0], pan: 0.0 } });
+    }
+}
+
+fn bass_note(c: &Chord, ch: u8, next: &Chord, lo: i32) -> Option<i32> {
+    let root = c.root;
+    let m = match ch {
+        b'1' | b'g' => root,
+        b'5' => root + 7,
+        b'8' => root + 12,
+        b'3' => c.notes[1] - 12,
+        b'7' => (if c.n > 3 { c.notes[3] } else { c.notes[0] + 10 }) - 12,
+        b'a' => next.root + if next.root >= root { -1 } else { 1 },
+        _ => return None,
+    };
+    let mut m = m;
+    while m < lo {
+        m += 12;
+    }
+    while m > lo + 17 {
+        m -= 12;
+    }
+    Some(m)
+}
+
+fn gen_bass(sec: &Section, st: &Style, c: &Chord, next: &Chord, e: f32, rng: &mut Rng, out: &mut Vec<Ev>) {
+    if e < 0.05 {
+        return;
+    }
+    let bpb = st.bpb as f32;
+    match st.bass {
+        Bass::None => {}
+        Bass::Pat(patch, pats, oct) => {
+            let cells = clean(pats[sec.bv % pats.len()]);
+            let n = cells.len();
+            let sl = bpb / n as f32;
+            let lo = 28 + oct;
+            for (i, &ch) in cells.iter().enumerate() {
+                if matches!(ch, b'.' | b'-') {
+                    continue;
+                }
+                let Some(m) = bass_note(c, ch, next, lo) else { continue };
+                let mut len = 1;
+                while i + len < n && cells[i + len] == b'-' {
+                    len += 1;
+                }
+                let t = step_time(st, i, n, rng);
+                let vel = if ch == b'g' { 0.5 } else { 0.85 } * rng.range(0.92, 1.0);
+                out.push(Ev { t, vel, layer: L_BASS, kind: Kind::Note { patch, midi: m as f32, dur: (len as f32 * sl * 0.92).max(0.08) } });
+            }
+        }
+        Bass::Walk(patch) => {
+            // four notes a bar (twelve-step grid: one per beat): root, chord tone, scale tone, approach to the next root
+            let beats = st.bpb as usize;
+            for b in 0..beats {
+                let m = match b {
+                    0 => c.root,
+                    1 => c.notes[1] - 12,
+                    2 => c.notes[2] - 12 + if rng.chance(0.3) { 0 } else { 0 },
+                    _ => next.root + if next.root >= c.root { -1 } else { 1 },
+                };
+                let mut m = m;
+                while m < 31 {
+                    m += 12;
+                }
+                while m > 50 {
+                    m -= 12;
+                }
+                let vel = (if b == 0 { 0.9 } else { 0.75 }) * rng.range(0.94, 1.0);
+                out.push(Ev { t: b as f32 + rng.range(-0.01, 0.01), vel, layer: L_BASS, kind: Kind::Note { patch, midi: m as f32, dur: 0.92 } });
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn gen_hits(st: &Style, hits: Hits, var: usize, c: &Chord, e: f32, min_e: f32, layer: u8, rng: &mut Rng, out: &mut Vec<Ev>) {
+    let bpb = st.bpb as f32;
+    if e < min_e {
+        return;
+    }
+    match hits {
+        Hits::None => {}
+        Hits::Drone(patch) => {
+            if e > 0.1 {
+                for (k, off) in [0i32, 7].iter().enumerate() {
+                    out.push(Ev { t: 0.0, vel: 0.6 - 0.1 * k as f32, layer, kind: Kind::Note { patch, midi: (c.root + 12 + off) as f32, dur: bpb * 1.05 } });
+                }
+            }
+        }
+        Hits::Bells(patch, per_bar, lo, hi) => {
+            let scale_note = |rng: &mut Rng| {
+                let ct = c.notes[rng.int(c.n as u32) as usize];
+                let mut m = ct;
+                while m < lo {
+                    m += 12;
+                }
+                while m > hi {
+                    m -= 12;
+                }
+                m
+            };
+            let count = per_bar * (0.4 + e);
+            let mut k = count;
+            while k > 0.0 {
+                if k >= 1.0 || rng.chance(k) {
+                    let t = (rng.int((st.steps as u32).max(4)) as f32) * bpb / st.steps as f32;
+                    out.push(Ev { t, vel: rng.range(0.35, 0.65), layer, kind: Kind::Note { patch, midi: scale_note(rng) as f32, dur: 1.5 } });
+                }
+                k -= 1.0;
+            }
+        }
+        Hits::Pat(patch, pats, oct, strum) => {
+            let cells = clean(pats[var % pats.len()]);
+            let n = cells.len();
+            let sl = bpb / n as f32;
+            for (i, &ch) in cells.iter().enumerate() {
+                if matches!(ch, b'.' | b'-') {
+                    continue;
+                }
+                let mut len = 1;
+                while i + len < n && cells[i + len] == b'-' {
+                    len += 1;
+                }
+                let t0 = step_time(st, i, n, rng);
+                let dur = (len as f32 * sl * 0.95).max(0.1);
+                let vel = (if ch == b'o' { 0.55 } else { 0.8 }) * rng.range(0.9, 1.0) * (0.75 + 0.25 * e);
+                match ch {
+                    b'x' | b'o' => {
+                        for k in 0..c.n {
+                            out.push(Ev { t: t0 + strum * k as f32, vel, layer, kind: Kind::Note { patch, midi: (c.notes[k] + oct * 12) as f32, dur } });
+                        }
+                    }
+                    b'1'..=b'5' => {
+                        let idx = (ch - b'1') as usize;
+                        let m = c.notes[idx % c.n] + 12 * (idx / c.n) as i32 + oct * 12;
+                        out.push(Ev { t: t0, vel: vel * 0.9, layer, kind: Kind::Note { patch, midi: m as f32, dur } });
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+fn fold(mut m: i32, lo: i32, hi: i32) -> i32 {
+    while m > hi {
+        m -= 12;
+    }
+    while m < lo {
+        m += 12;
+    }
+    m
+}
+
+fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mut Rng, out: &mut Vec<Ev>) {
+    let mel = st.melody;
+    if matches!(mel.kind, MelKind::None) || e < 0.2 {
+        return;
+    }
+    let bpb = st.bpb as f32;
+    let base = 60 + sec.key as i32; // degree 0 near middle C
+    let pitch = |off: i32| fold(degree_to_midi(base - 12, sec.mode, c.degree + off), mel.lo, mel.hi) as f32;
+    // phrase shape: A A B A', with a breath now and then
+    let pos = bar % 4;
+    let breath = (pos == 3 && rng.chance(mel.rest)) || (pos == 1 && rng.chance(mel.rest * 0.5));
+    if breath || !rng.chance((0.45 + e).min(1.0)) {
+        return;
+    }
+    match mel.kind {
+        MelKind::Motif => {
+            let rh = sec.rh[if pos == 2 { 1 } else { 0 }];
+            let cells = clean(mel.rhythms[rh % mel.rhythms.len()]);
+            let n = cells.len();
+            let sl = bpb / n as f32;
+            let start = if pos == 2 { 8 } else { 0 };
+            let mut k = 0;
+            for (i, &ch) in cells.iter().enumerate() {
+                if matches!(ch, b'.' | b'-') {
+                    continue;
+                }
+                let mut len = 1;
+                while i + len < n && cells[i + len] == b'-' {
+                    len += 1;
+                }
+                let mut off = sec.motif[(start + k) % 16] as i32;
+                // the last note of the answer lands on the chord
+                if pos == 3 && i + len >= n - 1 {
+                    off = 0;
+                }
+                k += 1;
+                let t = step_time(st, i, n, rng);
+                let vel = (if ch == b'o' { 0.55 } else { 0.78 }) * rng.range(0.92, 1.0) * (0.7 + 0.3 * e);
+                out.push(Ev { t, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: (len as f32 * sl * mel.hold).max(0.1) } });
+            }
+        }
+        MelKind::Run => {
+            let n = st.steps as usize;
+            let sl = bpb / n as f32;
+            let up = bar % 2 == 0;
+            let top = 5 + (bar % 3) as i32;
+            for i in 0..n {
+                // a zig-zag through the scale that lands on the chord at the downbeat of each beat group
+                let phase = (i % 8) as i32;
+                let off = if up { phase.min(7 - phase) * 1 + 2 } else { top - phase.min(7 - phase) };
+                let off = if i % 4 == 0 { *[0, 2, 4].get((i / 4 + bar) % 3).unwrap() + 7 } else { off };
+                let vel = (if i % 4 == 0 { 0.8 } else { 0.6 }) * rng.range(0.92, 1.0);
+                out.push(Ev { t: i as f32 * sl, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: sl * mel.hold } });
+            }
+        }
+        MelKind::Sparse => {
+            let count = if rng.chance(0.5) { 1 } else { 2 };
+            for k in 0..count {
+                let t = if k == 0 { rng.pick(&[0.0, 0.0, 1.0]) } else { bpb * 0.5 + rng.range(0.0, 1.0).floor() };
+                let off = rng.pick(&[0, 2, 4, 7, 4, 2, 1]);
+                out.push(Ev { t, vel: rng.range(0.5, 0.75), layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: pitch(off), dur: bpb * 0.55 } });
+            }
+        }
+        MelKind::None => {}
+    }
+}

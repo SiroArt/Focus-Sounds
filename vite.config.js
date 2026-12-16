@@ -3,9 +3,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
-const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+const root = import.meta.dirname;
+const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const commit = (() => {
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
@@ -15,7 +16,7 @@ const commit = (() => {
 })();
 
 // Offline use: a service worker that keeps every file of the build, so the page installs and starts without network.
-// The cache name carries the version and a hash of the files, so a new build replaces the old files on the next visit.
+// The cache name carries the version and a hash of the files; a new build deletes every older cache when it takes over.
 const offlineCache = () => ({
   name: 'offline-cache',
   apply: 'build',
@@ -49,78 +50,21 @@ self.addEventListener('fetch', (e) => {
   },
 });
 
-// Strudel's scheduler ticks every 0.1 s and looks 0.1 s further ahead, both hard-coded in the clock it creates. A tick
-// that arrives later than that window drops its whole query ("skip query: too late") and the notes in it are lost,
-// which is what a busy main thread (composing, GC, a slow phone) sounds like. Make the window adjustable at run time
-// through globalThis.__strudelClock = { interval, overlap }. The patch is applied to the bundled Strudel code, and the
-// build fails loudly if Strudel changes so that it no longer matches.
-const strudelLookahead = () => {
-  let patched = false;
-  const clockArgs = /(\n\s+)0\.1,(\n\s+)0\.1,(\n\s+\w+,\n\s+\w+\n\s+\);\n\s+\}\n\s+now\(\) \{)/;
-  return {
-    name: 'strudel-lookahead',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!/@strudel[\\/]web[\\/]dist[\\/]index\.mjs/.test(id) || !code.includes('skip query: too late')) return null;
-      if (!clockArgs.test(code)) throw new Error('strudel-lookahead: Strudel changed, update the patch in vite.config.js');
-      patched = true;
-      return code.replace(clockArgs, '$1globalThis.__strudelClock?.interval ?? 0.1,$2globalThis.__strudelClock?.overlap ?? 0.1,$3');
-    },
-    buildEnd() {
-      if (!patched && this.meta?.watchMode !== true) throw new Error('strudel-lookahead: the Strudel scheduler was never found, so the patch did not apply');
-    },
-  };
-};
-
-// Superdough's supersaw worklet recomputes every voice's frequency (a Math.pow each) for every sample, although the
-// parameters hold one value for the whole 128-sample block. That made a pad of supersaws the most expensive thing on the
-// audio thread (about 25 points of a desktop core in Drum & Bass), which a phone cannot spare: crackle and gaps. Same
-// maths, hoisted out of the sample loop; blocks with moving parameters (pitch envelope, vibrato) keep the original path.
-// The worklet ships inside @strudel/web as a minified base64 data URL, so the patch decodes it, edits it and encodes it
-// again. The build fails loudly if Strudel changes so that it no longer matches.
-const supersawBlock = () => {
-  let patched = false;
-  const worklet = /const (\w+) = "data:text\/javascript;base64,([A-Za-z0-9+/=]+)"/;
-  const loop = /const (\w+)=(\w+)\[0\],(\w+)=(\w+)\.voices\[0\];for\(let (\w+)=0;\5<\1\[0\]\.length;\5\+\+\)\{const (\w+)=(\w+)\((\w+)\.detune,\5\)/;
-  return {
-    name: 'supersaw-block',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!/@strudel[\\/]web[\\/]dist[\\/]index\.mjs/.test(id) || !code.includes('supersaw-oscillator')) return null;
-      const found = code.match(worklet);
-      if (!found) throw new Error('supersaw-block: Strudel changed (worklet data URL), update the patch in vite.config.js');
-      const js = Buffer.from(found[2], 'base64').toString('utf8');
-      const m = js.match(loop);
-      if (!m) throw new Error('supersaw-block: Strudel changed (supersaw loop), update the patch in vite.config.js');
-      const [whole, out, outs, voices, params, , , pv] = m;
-      // names of the helpers the original loop uses, read from it: pv(params.x, i), detune(freq, cents), detuner(voices, spread), frac(x), INVSR, waveshapes
-      const rest = js.slice(m.index + whole.length, m.index + whole.length + 400);
-      const names = rest.match(/,(\w+)=\w+\(\w+\.freqspread,\w+\),\w+=\w+\(\w+\.panspread,\w+\)\*\.5\+\.5;let \w+=Math\.sqrt\(1-\w+\),\w+=Math\.sqrt\(\w+\),\w+=\w+\(\w+\.frequency,\w+\);\w+=(\w+)\(\w+,\w+\/100\);const \w+=(\w+)\(\w+,\w+\);for\(let \w+=0;\w+<\w+;\w+\+\+\)\{const \w+=\w+\(\w+,\w+\(\w+\)\),\w+=(\w+)\(\w+\*(\w+)\);this\.phase\[\w+\]=this\.phase\[\w+\]\?\?Math\.random\(\);const \w+=(\w+)\.sawblep/);
-      if (!names) throw new Error('supersaw-block: Strudel changed (supersaw helpers), update the patch in vite.config.js');
-      const [, , semi, detuner, frac, invsr, shapes] = names;
-      const fast =
-        `const ${out}=${outs}[0],${voices}=${params}.voices[0];` +
-        `if(${params}.detune.length===1&&${params}.freqspread.length===1&&${params}.panspread.length===1&&${params}.frequency.length===1){` +
-        `const ps=${params}.panspread[0]*.5+.5,ga=Math.sqrt(1-ps),gb=Math.sqrt(ps),fr=${semi}(${params}.frequency[0],${params}.detune[0]/100),dr=${detuner}(${voices},${params}.freqspread[0]),L=${out}[0],R=${out}[1];` +
-        `for(let n=0;n<${voices};n++){const dt=${frac}(${semi}(fr,dr(n))*${invsr}),gl=n%2?gb:ga,gr=n%2?ga:gb;let ph=this.phase[n]??Math.random();` +
-        `for(let i=0;i<L.length;i++){const v=${shapes}.sawblep(ph,dt);L[i]+=v*gl,R[i]+=v*gr,ph+=dt,ph>=1&&(ph-=1)}this.phase[n]=ph}return!0}` +
-        `for(let h=0;h<${out}[0].length;h++){const ${m[6]}=${pv}(${m[8]}.detune,h)`;
-      // keep the original per-sample path for moving parameters
-      const edited = js.slice(0, m.index) + fast.replace(/for\(let h=0;h<(\w+)\[0\]\.length;h\+\+\)\{const (\w+)=(\w+)\((\w+)\.detune,h\)$/, `for(let ${m[5]}=0;${m[5]}<$1[0].length;${m[5]}++){const $2=$3($4.detune,${m[5]})`) + js.slice(m.index + whole.length);
-      patched = true;
-      return code.replace(found[0], `const ${found[1]} = "data:text/javascript;base64,${Buffer.from(edited, 'utf8').toString('base64')}"`);
-    },
-    buildEnd() {
-      if (!patched && this.meta?.watchMode !== true) throw new Error('supersaw-block: the supersaw worklet was never found, so the patch did not apply');
-    },
-  };
-};
+// The double-click build carries the engine inside the page as a data address.
+const embedEngine = () => ({
+  name: 'embed-engine',
+  resolveId: (id) => (id === 'engine-wasm' ? '\0engine-wasm' : null),
+  load: (id) => (id === '\0engine-wasm' ? `export default ${JSON.stringify('data:application/wasm;base64,' + readFileSync(resolve(root, 'web/engine.wasm')).toString('base64'))};` : null),
+});
 
 // base './' so the build works from any folder on any static host.
-// `--mode single` packs everything into one HTML file that also works when double-clicked.
+// `--mode single` packs everything, the engine included, into one HTML file that also works when double-clicked.
 export default defineConfig(({ mode }) => ({
+  root: 'web',
+  publicDir: '../public',
   base: './',
   define: { __APP_VERSION__: JSON.stringify(version), __APP_COMMIT__: JSON.stringify(commit), __OFFLINE__: JSON.stringify(mode !== 'single') },
-  plugins: [strudelLookahead(), supersawBlock(), ...(mode === 'single' ? [viteSingleFile()] : [offlineCache()])],
-  build: { chunkSizeWarningLimit: 1500, ...(mode === 'single' && { outDir: 'dist-single' }) },
+  resolve: mode === 'single' ? {} : { alias: { 'engine-wasm': resolve(root, 'web/engine.wasm') + '?url' } },
+  plugins: mode === 'single' ? [embedEngine(), viteSingleFile()] : [offlineCache()],
+  build: { outDir: mode === 'single' ? '../dist-single' : '../dist', emptyOutDir: true, assetsInlineLimit: 0 },
 }));

@@ -4,3 +4,5 @@ dist-single
 test/out
 listening
 tools/clickscan/target
+web/engine.wasm
+engine/target
