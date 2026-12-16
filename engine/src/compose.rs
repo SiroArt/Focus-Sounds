@@ -45,6 +45,8 @@ pub struct Section {
     pub bridge: bool,
     /// classical styles in minor: the V chord is major (raised seventh degree), as in a real cadence
     pub lead: bool,
+    /// the melody takes part in this pass (the engine lets it come and go: see `Engine::melody_pass`)
+    pub melody: bool,
 }
 
 impl Section {
@@ -98,6 +100,7 @@ impl Section {
             xv: rng.int(8) as usize,
             bridge: false,
             lead,
+            melody: true,
         }
     }
 
@@ -393,7 +396,7 @@ fn nearest_tone(off: i32, chord_notes: usize) -> i32 {
 
 fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mut Rng, out: &mut Vec<Ev>) {
     let mel = st.melody;
-    if matches!(mel.kind, MelKind::None) || e < 0.2 {
+    if matches!(mel.kind, MelKind::None) || e < 0.2 || !sec.melody {
         return;
     }
     let bpb = st.bpb as f32;

@@ -380,3 +380,38 @@ fn every_style_has_a_soft_melody_in_the_middle_register() {
         assert!(notes > 0, "{}: melody never plays", st.id);
     }
 }
+
+#[test]
+fn the_melody_comes_and_goes_in_whole_passes() {
+    let si = STYLES.iter().position(|s| s.id == "house").unwrap();
+    let mut e = Engine::new(SR, 3);
+    e.request_style(si, 9, None);
+    e.set_playing(true);
+    let (mut states, mut last) = (Vec::new(), u32::MAX);
+    for _ in 0..(450.0 * SR / 128.0) as usize {
+        e.render(128);
+        if e.status[0] != last {
+            if e.status[0] == 0 {
+                states.push(e.section().melody);
+            }
+            last = e.status[0];
+        }
+    }
+    assert!(states.len() >= 20, "only {} passes", states.len());
+    assert!(!states[0], "the first pass should be without melody");
+    assert!(states.iter().any(|m| *m), "the melody never came in");
+    // runs of equal state (not counting the first, shorter one and the last, cut off)
+    let mut runs = Vec::new();
+    let mut i = 0;
+    while i < states.len() {
+        let mut j = i;
+        while j < states.len() && states[j] == states[i] { j += 1; }
+        runs.push((states[i], j - i));
+        i = j;
+    }
+    assert!(runs.len() >= 4, "the melody should come and go: {:?}", runs);
+    for (k, (on, len)) in runs.iter().enumerate() {
+        if k == 0 || k == runs.len() - 1 { continue; }
+        assert!(*len >= 2, "a {} stretch lasted only {} pass: {:?}", if *on { "melody" } else { "melody-free" }, len, runs);
+    }
+}

@@ -26,7 +26,7 @@ to any static host. Tested in Chromium (the engine and page use only standard We
 - Fully usable from the keyboard: press **H** for the list. Space play/pause, 1-8 scenes, J/K style, arrows volume.
 
 **Install / offline:** the hosted page is a PWA. Use the browser's "Install" button; after the first visit it starts
-without network, too. The version (`v2.0.4`) is shown bottom right: if it is not the latest, reload with Ctrl+Shift+R.
+without network, too. The version (`v2.0.5`) is shown bottom right: if it is not the latest, reload with Ctrl+Shift+R.
 
 Open it once and click something: browsers only allow sound after a click.
 

@@ -50,6 +50,9 @@ pub struct Engine {
     bar: usize,
     beat: f64,
     repeat: u32,
+    /// the melody comes and goes: on or off now, and for how many more passes (a pass = one run through a section)
+    mel_on: bool,
+    mel_left: u32,
     evs: Vec<Ev>,
     ei: usize,
     pending: Option<Section>,
@@ -120,6 +123,8 @@ impl Engine {
             bar: 0,
             beat: 0.0,
             repeat: 0,
+            mel_on: true,
+            mel_left: 0,
             evs: Vec::with_capacity(2048),
             ei: 0,
             pending: None,
@@ -254,6 +259,7 @@ impl Engine {
             self.beat = 0.0;
             self.repeat = 0;
             self.section_count += 1;
+            self.melody_restart();
             self.regen_bar();
         }
     }
@@ -285,6 +291,7 @@ impl Engine {
         self.section_count += 1;
         self.open_on = true;
         self.open_fc = 500.0;
+        self.melody_restart();
         self.regen_bar();
     }
 
@@ -296,6 +303,24 @@ impl Engine {
         for v in self.voices.iter_mut() {
             v.quick_release(s, self.sr);
         }
+    }
+
+    /// A new pass begins. The melody is left out for a double section, comes in, and dies out again after a random
+    /// number of passes, so the music seems to develop while you listen.
+    fn melody_pass(&mut self) {
+        if self.mel_left == 0 {
+            self.mel_on = !self.mel_on;
+            self.mel_left = if self.mel_on { 2 + self.rng.int(7) } else { 2 + self.rng.int(3) };
+        }
+        self.mel_left -= 1;
+        self.cur.melody = self.mel_on;
+    }
+
+    /// A fresh start (or a style picked by hand): one pass without melody, then it comes in.
+    fn melody_restart(&mut self) {
+        self.mel_on = false;
+        self.mel_left = 1;
+        self.melody_pass();
     }
 
     fn regen_bar(&mut self) {
@@ -370,6 +395,7 @@ impl Engine {
         if self.beat < 0.0 {
             self.beat = 0.0;
         }
+        let mut new_pass = false;
         // a requested change takes over on the bar line; the old music rings out softly
         if let Some(p) = self.pending.take() {
             self.pending_style = -1;
@@ -381,8 +407,10 @@ impl Engine {
             self.section_count += 1;
             self.open_on = true;
             self.open_fc = 500.0;
+            self.melody_restart();
         } else if self.bar >= self.cur.bars {
             self.bar = 0;
+            new_pass = true;
             if self.cur.bridge {
                 if let Some(n) = self.after_bridge.take() {
                     self.cur = n;
@@ -404,6 +432,10 @@ impl Engine {
                     self.section_count += 1;
                 }
             }
+        }
+        // a section that carries on into its next pass or into another section: the melody arc moves on
+        if new_pass {
+            self.melody_pass();
         }
         // everything of the new bar starts here, also notes at exactly the downbeat or a hair before it (jitter):
         // `run_music` plays whatever is due at once
@@ -521,8 +553,8 @@ impl Engine {
             ml *= trim;
             mr *= trim;
             self.agc_pow += (0.5 * (ml * ml + mr * mr) - self.agc_pow) * agc_a;
-            if self.agc_on && self.agc_pow > 0.001 {
-                let want = (0.146 / self.agc_pow.sqrt()).clamp(0.6, 1.8); // 0.146 x the default volume 0.65 = 0.095
+            if self.agc_on && self.agc_pow > 0.00002 {
+                let want = (0.146 / self.agc_pow.sqrt()).clamp(0.6, 2.6); // 0.146 x the default volume 0.65 = 0.095
                 self.agc_gain += (want - self.agc_gain) * agc_g;
             }
             ml *= self.agc_gain;

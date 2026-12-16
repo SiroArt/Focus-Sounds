@@ -55,6 +55,10 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   it quieter (`MELODY_GAIN`), darker (`MELODY_BRIGHT`, `MELODY_LPF`, `Voice::soften`). The random bell pings of Lo-Fi
   (`Hits::Bells`) are gone. `cargo run --release --example melody_bright` solos the melody and prints its share of
   energy above 2 kHz (mean over styles fell from about 40% to 31%).
+- 2.0.5: the melody comes and goes (`Engine::melody_pass`): a fresh start or a style picked by hand begins one pass without
+  melody; after that it is out for 2-4 passes (a pass = one run through a section; a section plays twice) and in for
+  2-8 passes, at random. Baroque's chords were written with the octave unit in semitones (-12 octaves = silent) and its
+  bass sat at 20 Hz; both fixed. The levelling now also works when the music is quiet (threshold) and may lift up to 2.6x.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo
