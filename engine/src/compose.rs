@@ -110,7 +110,8 @@ fn clean(s: &str) -> Vec<u8> {
 }
 
 /// Notes of one bar. `energy` 0..1.
-pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, out: &mut Vec<Ev>) {
+/// `fill`: this is the last bar before the section changes, so the drums may lead into the next one.
+pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, fill: bool, out: &mut Vec<Ev>) {
     out.clear();
     let st = &STYLES[sec.style];
     let bpb = st.bpb as f32;
@@ -122,7 +123,7 @@ pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, out: &
         return;
     }
     let lr = |l: u8| Rng::new(mix(sec.seed as u64 ^ 0xABCD, (bar as u64) << 8 | l as u64));
-    gen_drums(sec, st, bar, e, pad, &mut lr(L_DRUMS), out);
+    gen_drums(sec, st, fill, e, pad, &mut lr(L_DRUMS), out);
     gen_bass(sec, st, &chord, &next_chord, e, &mut lr(L_BASS), out);
     gen_hits(st, st.chords, sec.cv, &chord, e, 0.0, L_CHORDS, &mut lr(L_CHORDS), out);
     gen_melody(sec, st, &chord, bar, e, &mut lr(L_MELODY), out);
@@ -147,9 +148,10 @@ fn step_time(st: &Style, i: usize, n: usize, human: &mut Rng) -> f32 {
     t + human.range(-0.004, 0.004)
 }
 
-fn gen_drums(sec: &Section, st: &Style, bar: usize, e: f32, pad: Option<&Pad>, rng: &mut Rng, out: &mut Vec<Ev>) {
+fn gen_drums(sec: &Section, st: &Style, fill: bool, e: f32, pad: Option<&Pad>, rng: &mut Rng, out: &mut Vec<Ev>) {
     let bpb = st.bpb as f32;
-    let fill = st.fill && bar % 8 == 7 && e > 0.3 && pad.is_none();
+    let fill = fill && st.fill && e > 0.3 && pad.is_none();
+    // in a fill bar the snare-like rows give way to the roll in the last beat; kick and hats keep the groove going
     let cut = if fill { bpb * 0.75 } else { f32::MAX };
     if let Some(p) = pad {
         for (r, row) in p.rows.iter().enumerate() {
@@ -179,7 +181,8 @@ fn gen_drums(sec: &Section, st: &Style, bar: usize, e: f32, pad: Option<&Pad>, r
                 continue;
             }
             let t = step_time(st, i, n, rng);
-            if t >= cut {
+            // judged on the grid position, not the jittered time, or a hit just before the cut slips through
+            if matches!(r, 1 | 2 | 5 | 6) && i as f32 * bpb / n as f32 >= cut - 1e-4 {
                 continue;
             }
             let base = if c == b'x' { 0.92 } else { 0.5 };
@@ -188,15 +191,13 @@ fn gen_drums(sec: &Section, st: &Style, bar: usize, e: f32, pad: Option<&Pad>, r
         }
     }
     if fill {
-        // a soft roll that grows towards the next bar
-        let n = 6;
+        // four straight, soft snare hits in the last beat, growing a little
+        let n = 4;
         for k in 0..n {
             let t = bpb * 0.75 + k as f32 * (bpb * 0.25) / n as f32;
-            let vel = 0.35 + 0.5 * k as f32 / n as f32;
-            let perc = if k % 2 == 0 { st.kit.row[1] } else { st.kit.row[6] };
-            out.push(Ev { t, vel, layer: L_DRUMS, kind: Kind::Hit { perc, pan: 0.0 } });
+            let vel = 0.25 + 0.25 * k as f32 / (n - 1) as f32;
+            out.push(Ev { t, vel, layer: L_DRUMS, kind: Kind::Hit { perc: st.kit.row[1], pan: 0.0 } });
         }
-        out.push(Ev { t: bpb * 0.75, vel: 0.7, layer: L_DRUMS, kind: Kind::Hit { perc: st.kit.row[0], pan: 0.0 } });
     }
 }
 
@@ -359,12 +360,13 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
     let bpb = st.bpb as f32;
     let base = 60 + sec.key as i32; // degree 0 near middle C
     let pitch = |off: i32| fold(degree_to_midi(base - 12, sec.mode, c.degree + off), mel.lo, mel.hi) as f32;
-    // phrase shape: A A B A', with a breath now and then
+    // phrase shape: A A B A'. The tune keeps going bar after bar; the last bar of a phrase is a breath and plays only
+    // its first half. The sparse styles are sparse on purpose: single bars are left empty there.
     let pos = bar % 4;
-    let breath = (pos == 3 && rng.chance(mel.rest)) || (pos == 1 && rng.chance(mel.rest * 0.5));
-    if breath || !rng.chance((0.45 + e).min(1.0)) {
+    if matches!(mel.kind, MelKind::Sparse) && !rng.chance((0.45 + e).min(1.0)) {
         return;
     }
+    let breath = pos == 3 && rng.chance(mel.rest);
     match mel.kind {
         MelKind::Motif => {
             let rh = sec.rh[if pos == 2 { 1 } else { 0 }];
@@ -415,5 +417,8 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, rng: &mu
             }
         }
         MelKind::None => {}
+    }
+    if breath {
+        out.retain(|ev| ev.layer != L_MELODY || ev.t < bpb * 0.5);
     }
 }

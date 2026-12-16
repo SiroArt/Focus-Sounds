@@ -37,6 +37,12 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   levelling brings pieces to RMS ~0.095 at the default volume.
 - Memory rules from V1 that still hold: Reset never touches noise/nature; nature sounds carry no noise bed
   (fire = crackles, crickets = chirps only); wind has gusts and a whistling pitch; no external requests.
+- Phrasing (2.0.1): the tune plays in every bar (none below energy 0.2). The last bar of a four-bar phrase sometimes
+  (`rest`) keeps only its first half. Sparse styles still leave single bars empty on purpose. The drum fill is four soft
+  straight snare hits in the last beat of the last bar before a section changes, i.e. on its second pass (once per
+  16 bars); kick and hats keep going. `gen_bar` takes a `fill` flag from the engine.
+  `cargo run --release --example phrases -- 0.45` prints silent melody bars and gaps per style.
+  `RENDER_SECS=100 cargo run --release --bin render -- <dir> <style>` renders longer than the default 30 s.
 - The engine is AGPL-3.0-or-later like the rest.
 
 ## Test helpers outside the repo

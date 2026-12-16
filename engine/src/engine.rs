@@ -294,7 +294,8 @@ impl Engine {
     fn regen_bar(&mut self) {
         let mut evs = std::mem::take(&mut self.evs);
         let pad = if self.pad_on { Some(Pad { rows: self.pad.rows }) } else { None };
-        gen_bar(&self.cur, self.bar, self.energy, pad.as_ref(), &mut evs);
+        let fill = !self.cur.bridge && self.repeat == 1 && self.bar + 1 == self.cur.bars;
+        gen_bar(&self.cur, self.bar, self.energy, pad.as_ref(), fill, &mut evs);
         self.evs = evs;
         // skip what already sounded earlier in this bar
         self.ei = self.evs.iter().position(|e| e.t as f64 >= self.beat - 1e-4).unwrap_or(self.evs.len());

@@ -104,10 +104,11 @@ fn main() {
         let mut e = Engine::new(sr, 7);
         e.set_playing(true);
         e.request_style(i, 11, None);
-        let (l, r) = run(&mut e, 30.0, sr);
+        let secs: f32 = std::env::var("RENDER_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(30.0);
+        let (l, r) = run(&mut e, secs, sr);
         let rms = ((l.iter().map(|x| x * x).sum::<f32>() + r.iter().map(|x| x * x).sum::<f32>()) / (2 * l.len()) as f32).sqrt();
         let peak = l.iter().chain(r.iter()).fold(0.0f32, |a, b| a.max(b.abs()));
-        println!("{:14} rms {rms:.4} peak {peak:.3}", s.id);
+        println!("{:14} rms {rms:.4} peak {peak:.3} bpm {}", s.id, e.status[4] / 100);
         write_wav(&format!("{dir}/{}.wav", s.id), &l, &r, 48000);
     }
 }

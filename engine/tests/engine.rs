@@ -246,3 +246,62 @@ fn meta_lists_every_style() {
         assert!(!s.name.contains("Strudel"));
     }
 }
+
+// ---- event-level checks of the bar generator (the full mix hides holes and stacked hits) ----
+
+#[test]
+fn fill_bars_have_no_stacked_hits() {
+    use focus_engine::compose::*;
+    for (si, st) in STYLES.iter().enumerate() {
+        for seed in 1..=6u32 {
+            let sec = Section::new(si, seed * 977, 0, st.modes[0], st.bpm.0 as f32);
+            let mut ev = Vec::new();
+            gen_bar(&sec, sec.bars - 1, 0.45, None, true, &mut ev);
+            let bpb = st.bpb as f32;
+            let hits: Vec<(f32, *const focus_engine::synth::Perc)> = ev
+                .iter()
+                .filter_map(|e| if let Kind::Hit { perc, .. } = e.kind { Some((e.t, perc as *const focus_engine::synth::Perc)) } else { None })
+                .collect();
+            for (i, a) in hits.iter().enumerate() {
+                for b in hits.iter().skip(i + 1) {
+                    assert!(!(std::ptr::eq(a.1, b.1) && (a.0 - b.0).abs() < 0.03), "{}: the same drum twice within 0.03 beat at {}", st.id, a.0);
+                }
+            }
+            if st.fill && !st.drums.is_empty() {
+                let roll = hits.iter().filter(|h| h.0 >= bpb * 0.75 - 0.01 && std::ptr::eq(h.1, (st.kit.row[1] as *const focus_engine::synth::Perc))).count();
+                assert!(roll == 4, "{}: {} snare hits in the last beat", st.id, roll);
+            }
+        }
+    }
+}
+
+#[test]
+fn melody_keeps_its_phrases() {
+    use focus_engine::compose::*;
+    use focus_engine::styles::MelKind;
+    for (si, st) in STYLES.iter().enumerate() {
+        if !matches!(st.melody.kind, MelKind::Motif | MelKind::Run) {
+            continue;
+        }
+        let bpb = st.bpb as f32;
+        for seed in 1..=10u32 {
+            let sec = Section::new(si, seed * 977 + si as u32 * 31, 0, st.modes[0], 100.0);
+            let (mut last, mut t0, mut ev) = (0.0f32, 0.0f32, Vec::new());
+            for pass in 0..2 {
+                for bar in 0..sec.bars {
+                    let energy = [0.25, 0.35, 0.45, 0.7][seed as usize % 4];
+                    gen_bar(&sec, bar, energy, None, false, &mut ev);
+                    let n = ev.iter().filter(|e| e.layer == L_MELODY).count();
+                    assert!(n > 0, "{}: bar {} has no melody at the default energy (pass {})", st.id, bar, pass);
+                    for e in ev.iter().filter(|e| e.layer == L_MELODY) {
+                        if t0 + e.t > last {
+                            assert!((t0 + e.t - last) / bpb <= 1.0, "{}: melody silent for {:.2} bars", st.id, (t0 + e.t - last) / bpb);
+                        }
+                        last = t0 + e.t;
+                    }
+                    t0 += bpb;
+                }
+            }
+        }
+    }
+}
