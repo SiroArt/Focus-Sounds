@@ -53,6 +53,7 @@ self.addEventListener('fetch', (e) => {
 // The double-click build carries the engine inside the page as a data address.
 const embedEngine = () => ({
   name: 'embed-engine',
+  transformIndexHtml: (html) => html.replace(/\s*<link rel="manifest"[^>]*>/, ''), // a file:// page cannot read a manifest
   resolveId: (id) => (id === 'engine-wasm' ? '\0engine-wasm' : null),
   load: (id) => (id === '\0engine-wasm' ? `export default ${JSON.stringify('data:application/wasm;base64,' + readFileSync(resolve(root, 'web/engine.wasm')).toString('base64'))};` : null),
 });

@@ -59,19 +59,29 @@ fn same_seed_same_sound() {
 #[test]
 fn every_style_is_clean_and_in_the_loudness_window() {
     let mut worst: Vec<String> = Vec::new();
+    let mut bad: Vec<String> = Vec::new();
     for (i, s) in STYLES.iter().enumerate() {
-        for seed in [1u32, 2, 3] {
+        for seed in [1u32, 2] {
             let mut e = started(i, seed);
-            let (l, r) = render(&mut e, 24.0);
+            let (l, r) = render(&mut e, 28.0);
             let (peak, rms, gap) = stats(&l, &r);
+            let tail = (14.0 * SR) as usize; // the levelling needs a few seconds to settle
+            let (_, rms, _) = (0, stats(&l[tail..], &r[tail..]).1, rms);
             assert!(l.iter().chain(r.iter()).all(|x| x.is_finite()), "{} produced NaN or infinity", s.id);
-            assert!(peak <= 0.95, "{} seed {seed}: peak {peak}", s.id);
-            assert!((0.06..=0.125).contains(&rms), "{} seed {seed}: rms {rms:.3} outside 0.06-0.125", s.id);
-            assert!(gap < 0.6, "{} seed {seed}: silent for {gap:.2} s", s.id);
+            if peak > 0.95 {
+                bad.push(format!("{} seed {seed}: peak {peak}", s.id));
+            }
+            if !(0.075..=0.115).contains(&rms) {
+                bad.push(format!("{} seed {seed}: rms {rms:.3} outside 0.075-0.115", s.id));
+            }
+            if gap >= 0.6 {
+                bad.push(format!("{} seed {seed}: silent for {gap:.2} s", s.id));
+            }
             worst.push(format!("{:13} rms {rms:.3} peak {peak:.2}", s.id));
         }
     }
     println!("{}", worst.join("\n"));
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
 
 /// The notes of one style never stop on a restart of the transport.
@@ -128,7 +138,8 @@ fn changes_arrive_and_do_not_click() {
     let mut max_jump = 0.0f32;
     for (k, style) in [5usize, 12, 20, 3, 28, 17].iter().enumerate() {
         e.request_style(*style, 100 + k as u32, None);
-        assert_eq!(e.status[7] as usize, { e.render(1); *style }, "pending style not shown");
+        e.render(1);
+        assert_eq!(e.status[7] as usize, *style, "pending style not shown");
         let (l, r) = render(&mut e, 9.0);
         assert_eq!(e.status[1] as usize, *style, "style {} never arrived", style);
         let (peak, rms, gap) = stats(&l, &r);

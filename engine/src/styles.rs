@@ -148,7 +148,7 @@ pub static STYLES: [Style; 31] = [
     // ===== Classical
     Style {
         id: "baroque", name: "Baroque Invention", group: 1, blurb: "Running keyboard counterpoint over a walking bass.",
-        bpm: (66, 82), modes: &[MAJOR, MINOR], major: CIRCLE, minor: CIRCLE, chord_size: 3, chord_center: 60, trim: 1.82, fill: false,
+        bpm: (66, 82), modes: &[MAJOR, MINOR], major: CIRCLE, minor: CIRCLE, chord_size: 3, chord_center: 60, trim: 2.3, fill: false,
         bass: Bass::Pat(&HARPSI, &["1-.-5-.-8-.-5-.-", "1-.-3-.-5-.-3-.-"], -12),
         chords: Hits::Pat(&HARPSI, &["x---o---x---o---"], -12, 0.03),
         melody: Mel { kind: MelKind::Run, patch: &HARPSI, rhythms: &[], lo: 60, hi: 88, rest: 0.0, hold: 0.8 },

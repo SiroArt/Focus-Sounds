@@ -74,6 +74,25 @@ fn main() {
         }
         return;
     }
+    if args.first().map(|s| s.as_str()) == Some("--lim") {
+        for (i, s) in STYLES.iter().enumerate() {
+            let mut e = Engine::new(sr, 3);
+            e.set_playing(true);
+            e.request_style(i, 3 * 977, None);
+            let (mut hot, mut blocks, mut worst) = (0, 0, 0.0f32);
+            for b in 0..(24.0 * sr / 128.0) as usize {
+                e.render(128);
+                if b > 800 {
+                    let red = f32::from_bits(e.status[14]);
+                    blocks += 1;
+                    if red > 0.1 { hot += 1; }
+                    worst = worst.max(red);
+                }
+            }
+            println!("{:13} limiter engaged in {:4.1}% of blocks, deepest {:.2}", s.id, 100.0 * hot as f32 / blocks as f32, worst);
+        }
+        return;
+    }
     let dir = &args[0];
     std::fs::create_dir_all(dir).unwrap();
     let want: Vec<&String> = args[1..].iter().collect();

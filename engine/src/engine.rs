@@ -20,6 +20,8 @@ pub struct Engine {
     lim: Limiter,
     dc: [Dc; 2],
     soft: [Svf; 2],
+    agc_pow: f32,
+    agc_gain: f32,
     open: [Svf; 2],
     dl: Vec<f32>,
     dr: Vec<f32>,
@@ -86,6 +88,8 @@ impl Engine {
             lim: Limiter::new(sr, 0.88),
             dc: [Dc::new(), Dc::new()],
             soft: [Svf::default(); 2],
+            agc_pow: 0.01,
+            agc_gain: 1.0,
             open: [Svf::default(); 2],
             dl: vec![0.0; MAXF],
             dr: vec![0.0; MAXF],
@@ -477,6 +481,8 @@ impl Engine {
         let open_c = SvfCoef::new(self.open_fc, 0.62, sr);
         let a_vol = 1.0 - (-1.0 / (0.03 * sr)).exp();
         let a_soft = 1.0 - (-1.0 / (0.2 * sr)).exp();
+        let agc_a = 1.0 - (-1.0 / (2.5 * sr)).exp();
+        let agc_g = 1.0 - (-1.0 / (3.0 * sr)).exp();
         let trim = STYLES[self.cur.style].trim;
         let wet = 0.85;
         for i in 0..n {
@@ -490,11 +496,21 @@ impl Engine {
                 ml = self.open[0].low(&open_c, ml);
                 mr = self.open[1].low(&open_c, mr);
             }
+            // a slow levelling of the music (not the noise) so pieces of different seeds and styles sit at one loudness
+            ml *= trim;
+            mr *= trim;
+            self.agc_pow += (0.5 * (ml * ml + mr * mr) - self.agc_pow) * agc_a;
+            if self.agc_pow > 0.001 {
+                let want = (0.146 / self.agc_pow.sqrt()).clamp(0.75, 1.35); // 0.146 x the default volume 0.65 = 0.095
+                self.agc_gain += (want - self.agc_gain) * agc_g;
+            }
+            ml *= self.agc_gain;
+            mr *= self.agc_gain;
             let mv = self.music_vol.step(a_vol);
             let pg = self.play_gain.step(a_vol);
             self.softness.step(a_soft);
             self.tempo.step(a_soft * 0.2);
-            let (mut l, mut r) = (ml * mv * trim + al[i], mr * mv * trim + ar[i]);
+            let (mut l, mut r) = (ml * mv + al[i], mr * mv + ar[i]);
             l = self.dc[0].run(l) * pg;
             r = self.dc[1].run(r) * pg;
             let (l, r) = self.lim.run(l, r);
