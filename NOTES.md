@@ -91,3 +91,8 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
 - `test/nowasm.mjs` starts Chromium with WebAssembly switched off and expects the "cannot start here" message.
 - If Edge shows nothing on a work PC: Edge's "Enhance your security on the web" can turn the JIT off for unfamiliar sites;
   add the site as an exception under Settings → Privacy → Enhance your security.
+- 2.3.0: light mode removed (engine, button, Z key; engine parameter 5 stays unused so the other numbers keep theirs; an old save's
+  `light` flag is ignored). Cartoon Collectathon: the steel drum is replaced by a music box and a jingle in the lead rotation
+  (six leads now, so the order of leads differs for every seed). Internal: the layer mix is one table (`LAYER_MIX`), `render` lost two
+  helpers, and `web/app.js` is split into panel modules under `web/ui/` (topbar, rail, help, playback, styles, sounds, pad, saved).
+  Refactor guards: `engine/examples/golden.rs` + `golden.txt` (bit-exact engine output) and `test/domdump.mjs` (page DOM). See `REFACTOR.md`.
