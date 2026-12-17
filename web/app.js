@@ -5,6 +5,7 @@ import { Audio, PARAM, CMD, loadMeta, workerTimers } from './audio.js';
 import { createTabs } from './ui/tabs.js';
 import { KEYS_NAMES, LAYERS, LAYER_KEYS, PAD_ROWS, emptyPad, byGroup } from './ui/consts.js';
 import { slider } from './ui/slider.js';
+import { buildTopbar, updatePlay, updateNow } from './ui/topbar.js';
 import { buildHelp } from './ui/help.js';
 import { SCENES, buildRail, updateRail } from './ui/rail.js';
 
@@ -337,11 +338,7 @@ const ctx = {
 };
 
 function build() {
-  ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
   ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put music sliders and layers back (noise stays as it is)' }, 'Reset');
-  ui.title = h('h2', {});
-  ui.sub = h('div.meta', {});
-  ui.bars = h('div.bars', {});
   ui.status = h('p.muted.status', { role: 'status' });
   ui.next = h('button', { onclick: jump, 'data-key': 'N' }, 'New variation');
   ui.medley = h('button', { onclick: () => setMedley(!state.medley), 'data-key': 'M' });
@@ -488,12 +485,7 @@ function build() {
   );
   app.append(
     ui.help,
-    h(
-      'header.topbar',
-      {},
-      h('div.brand', {}, h('span.logo', {}), h('h1', {}, 'Focus Sounds')),
-      h('div.topcol', {}, h('div.nowinfo', {}, ui.title, ui.sub), ui.bars, h('div.nowplay', {}, ui.play)),
-    ),
+    buildTopbar(ctx),
     h(
       'div.shell',
       {},
@@ -557,45 +549,10 @@ function syncSliders() {
   renderMix();
 }
 
-const setText = (node, value) => {
-  if (node.textContent !== value) node.textContent = value;
-};
-let shownChips = '';
-let shownBars = -1;
-let shownBar = -2;
 let shownSection = -1;
 
-function renderNow() {
-  const p = now();
-  const next = playing && p.pending >= 0 ? STYLES[p.pending].name : '';
-  setText(ui.title, state.musicOn ? STYLES[p.idx]?.name ?? '' : 'Ambience only');
-  const chips = !state.musicOn || p.key < 0 ? [] : [`${KEYS_NAMES[p.key]} ${modeName(p.mode)}`, `${Math.round(p.bpm * state.tempo)} bpm`, `seed ${p.seed}`, `phrase ${Math.max(0, p.bar) + 1} / ${p.bars}`];
-  if (state.musicOn && p.key >= 0) {
-    if (p.bridge) chips.push('handing over to the next section');
-    if (state.padOn) chips.push('drums from your beat pad (P)');
-    if (next) chips.push(`changing to ${next}`);
-  }
-  const chipKey = chips.join('|');
-  if (chipKey !== shownChips) {
-    shownChips = chipKey;
-    ui.sub.replaceChildren(...chips.map((c) => h('span', {}, c)));
-  }
-  const count = state.musicOn && p.key >= 0 ? p.bars : 0;
-  if (shownBars !== count) {
-    ui.bars.replaceChildren(...Array.from({ length: count }, () => h('i', {})));
-    shownBars = count;
-    shownBar = -2;
-  }
-  const active = playing && state.musicOn && p.key >= 0 ? p.bar : -1;
-  if (active !== shownBar) {
-    ui.bars.children[shownBar]?.classList.remove('on');
-    ui.bars.children[active]?.classList.add('on');
-    shownBar = active;
-  }
-}
-
 function render() {
-  ui.play.textContent = playing ? 'Pause' : 'Play';
+  updatePlay(ctx);
   ui.medley.textContent = state.medley ? 'Medley: on' : 'Medley: off';
   ui.medley.classList.toggle('active', state.medley);
   ui.music.textContent = state.musicOn ? 'Music: on' : 'Music: off';
@@ -635,7 +592,7 @@ function render() {
   );
   ui.tabsMain.badge('saved', state.favorites.length);
   renderMix();
-  renderNow();
+  updateNow(ctx);
 }
 
 // the engine reports about 15 times a second: refresh the display, and the whole view when a new section begins
@@ -643,7 +600,7 @@ function onStatus(s) {
   if (s[9] !== shownSection) {
     shownSection = s[9];
     render();
-  } else renderNow();
+  } else updateNow(ctx);
 }
 
 
