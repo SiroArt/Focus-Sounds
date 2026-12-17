@@ -22,7 +22,7 @@ style neon-grid      8a0b2e8d0abb0afd
 style grid-strings   8e4d17434938dff3
 style post-rock      4dc9d0df5e070a6a
 style indie-rock     cf540aeb0f3ddc55
-style collectathon   237d3138a9deb272
+style collectathon   c125f0e1689689d1
 style chip8          c65918d4291289a2
 style bit16          6d2b3bd2a9064b1c
 style adventure      9ec7b9b8dd3e2d67
