@@ -16,7 +16,9 @@ Web changes: `npm test`, plus a headless screenshot at 1920 and 1366x650.
 - `Drop light mode`: engine, UI, Z key, tests. Parameter id 5 stays free so the other ids keep their numbers. Old saves' `light` flag is ignored (`delete state.light`).
 - `Layer gain, brightness and filter in one table` (`LAYER_MIX` in engine.rs)
 - `Split render`: `trim_target()` and `open_up()` out of `render`. The per-sample loop is deliberately untouched (hot path; bench unchanged).
-- Merged beforehand: slider fill fix, Cartoon Collectathon without steel drum (changed that style's hash on purpose).
+- Merged beforehand: slider fill fix, Cartoon Collectathon without steel drum.
+- `Cartoon Collectathon: music box and jingle leads`: six-lead rotation (kazoo, clarinet, marimba, music box, flute, jingle). Golden baseline regenerated in its own commit; only the collectathon line changed. Melody is 5.3 dB under the rest in that style (was 8.4).
+- Open idea: a winter scene (the user liked music box and jingle, found the celesta not wintery).
 
 ## Next, in order
 1. **Split `web/app.js`** (839 lines; `build()` is ~235 lines) into one module per panel under `web/ui/`: top bar, tuning, styles, sounds, beat pad, saved, rail (scenes + timer). One panel per commit. After each: a DOM dump of the page before and after must match, `npm test` passes, screenshot at 1920 and 1366x650. Then update the element map and line references in `~/Projects/Focus-Sounds-Mockups/c/HANDOFF.md`.
