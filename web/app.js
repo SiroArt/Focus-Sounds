@@ -4,21 +4,9 @@ import { load, save } from './ui/store.js';
 import { Audio, PARAM, CMD, loadMeta, workerTimers } from './audio.js';
 import { createTimer } from './ui/timer.js';
 import { createTabs } from './ui/tabs.js';
+import { KEYS_NAMES, LAYERS, LAYER_KEYS, PAD_ROWS, emptyPad, byGroup } from './ui/consts.js';
+import { slider } from './ui/slider.js';
 
-const KEYS_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-const LAYERS = ['drums', 'bass', 'chords', 'melody', 'extra'];
-const LAYER_KEYS = ['q', 'w', 'e', 'r', 't'];
-const PAD_ROWS = [
-  ['kick', 'Kick'],
-  ['snare', 'Snare'],
-  ['clap', 'Clap'],
-  ['hat', 'Hat'],
-  ['openHat', 'Open hat'],
-  ['rim', 'Rim'],
-  ['tom', 'Tom'],
-];
-const emptyPad = () => Object.fromEntries(PAD_ROWS.map(([id]) => [id, '.'.repeat(16)]));
-const byGroup = (list) => [...new Set(list.map((x) => x.group))].map((g) => [g, list.filter((x) => x.group === g)]);
 const randomSeed = () => 1 + Math.floor(Math.random() * 0xfffffe);
 const app = document.getElementById('app');
 
@@ -324,29 +312,6 @@ function clearPad() {
 // ---------- view ----------
 const ui = {};
 const message = (text) => (ui.status.textContent = text);
-
-function slider(label, value, oninput, { min = 0, max = 1, step = 0.01, format } = {}) {
-  const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label });
-  input.value = value;
-  const out = h('output', {});
-  const show = () => {
-    out.textContent = format ? format(+input.value) : `${Math.round(+input.value * 100)}%`;
-    // the track fill follows the thumb (style.css reads --v)
-    input.style.setProperty('--v', `${((+input.value - min) / (max - min)) * 100}%`);
-  };
-  input.addEventListener('input', () => {
-    oninput(+input.value);
-    show();
-  });
-  show();
-  const el = h('label.slider', {}, h('span', {}, label), input, out);
-  el.set = (v) => {
-    input.value = v;
-    show();
-  };
-  el.input = input;
-  return el;
-}
 
 function build() {
   ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
