@@ -60,9 +60,10 @@ patch!(BASS_PICK { osc: Saw, a: 0.003, d: 0.3, s: 0.3, r: 0.08, lpf: 600.0, lpen
 patch!(BASS_SYNTH { osc: Super, det: 6.0, a: 0.005, d: 0.3, s: 0.6, r: 0.1, lpf: 380.0, q: 1.0, lpenv: 1.8, lpdec: 0.2, gain: 0.26, rev: 0.02 });
 patch!(TUBA { osc: Tri, a: 0.03, d: 0.3, s: 0.6, r: 0.08, lpf: 650.0, lpenv: 0.6, lpdec: 0.1, gain: 0.5, rev: 0.12 });
 // the cartoon band
+patch!(MUSIC_BOX { osc: Fm, a: 0.003, d: 1.6, s: 0.0, r: 0.6, fm: 0.35, fmr: 5.0, fmdec: 0.05, gain: 0.3, rev: 0.45, lpf: 2600.0, dly: 0.12 });
+patch!(JINGLE { osc: Fm, a: 0.002, d: 0.7, s: 0.0, r: 0.3, fm: 1.3, fmr: 7.1, fmdec: 0.06, gain: 0.26, rev: 0.55, lpf: 3800.0, dly: 0.2 });
 patch!(KAZOO { osc: Saw, a: 0.025, d: 0.2, s: 0.8, r: 0.07, lpf: 2200.0, vib: 0.005, gain: 0.22, rev: 0.2 });
 patch!(CLARINET { osc: Square, a: 0.035, d: 0.2, s: 0.75, r: 0.08, lpf: 1300.0, hpf: 150.0, vib: 0.004, gain: 0.17, rev: 0.25 });
-patch!(STEEL { osc: Fm, a: 0.008, d: 0.45, s: 0.15, r: 0.2, fm: 2.0, fmr: 1.6, fmdec: 0.15, lpf: 2500.0, gain: 0.26, rev: 0.35 });
 patch!(BANJO_ROLL { osc: Pulse, pw: 0.18, a: 0.002, d: 0.11, s: 0.0, r: 0.04, lpf: 2100.0, hpf: 250.0, gain: 0.16, rev: 0.12, pan: 0.45 });
 patch!(PAH { osc: Square, a: 0.02, d: 0.14, s: 0.35, r: 0.07, lpf: 1000.0, gain: 0.12, rev: 0.2, pan: -0.3 });
 

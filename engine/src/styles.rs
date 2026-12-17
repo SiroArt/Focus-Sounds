@@ -372,7 +372,7 @@ pub static STYLES: [Style; 31] = [
         chords: Hits::Pat(&PAH, &["...x.....x..", "...x.....x.x", "...x.x...x.."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &KAZOO, rhythms: R_TOON, lo: 64, hi: 79, rest: 0.2, hold: 0.9 },
         extra: Hits::Pat(&BANJO_ROLL, &["1.35.2.13.2.", "1.2.31.2.31.", "1.3.5.31.3.5", "123123123123"], 0, 0.0),
-        toon: true, leads: &[(&KAZOO, -12), (&CLARINET, -12), (&MARIMBA, 0), (&FLUTE, 0)], ..BASE
+        toon: true, leads: &[(&KAZOO, -12), (&CLARINET, -12), (&MARIMBA, 0), (&MUSIC_BOX, 0), (&FLUTE, 0), (&JINGLE, 0)], ..BASE
     },
     Style {
         id: "chip8", name: "8-Bit Console", group: 8, blurb: "Soft pulse leads, triangle bass, noise drums and quick arpeggios.",
