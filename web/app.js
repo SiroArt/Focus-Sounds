@@ -2,10 +2,11 @@ import './style.css';
 import { h } from './ui/dom.js';
 import { load, save } from './ui/store.js';
 import { Audio, PARAM, CMD, loadMeta, workerTimers } from './audio.js';
-import { createTimer } from './ui/timer.js';
 import { createTabs } from './ui/tabs.js';
 import { KEYS_NAMES, LAYERS, LAYER_KEYS, PAD_ROWS, emptyPad, byGroup } from './ui/consts.js';
 import { slider } from './ui/slider.js';
+import { buildHelp } from './ui/help.js';
+import { SCENES, buildRail, updateRail } from './ui/rail.js';
 
 const randomSeed = () => 1 + Math.floor(Math.random() * 0xfffffe);
 const app = document.getElementById('app');
@@ -177,18 +178,6 @@ function toggleMedleyGenre(id) {
   render();
 }
 
-// ---------- scenes (one click set-ups) ----------
-const SCENES = [
-  { name: 'Block out calls', genreId: 'lofi', ambience: { speech: 0.7, brown: 0.35 }, energy: 0.35, musicOn: true },
-  { name: 'Deep work', genreId: 'ambient', ambience: { brown: 0.55 }, energy: 0.3, musicOn: true },
-  { name: 'At the sea', genreId: 'ambient', ambience: { ocean: 0.85, wind: 0.2 }, energy: 0.2, musicOn: true },
-  { name: 'Rainy desk', genreId: 'lofi', ambience: { rain: 0.7, fire: 0.45 }, energy: 0.4, musicOn: true },
-  { name: 'Forest, no music', ambience: { stream: 0.7, birds: 0.6, wind: 0.25 }, musicOn: false },
-  { name: 'Night shift', genreId: 'ambient', ambience: { crickets: 0.6, fire: 0.5, brown: 0.3 }, energy: 0.25, musicOn: true },
-  { name: 'Momentum', genreId: 'retrowave', ambience: { pink: 0.3 }, energy: 0.7, musicOn: true },
-  { name: 'Just noise', ambience: { speech: 0.75, pink: 0.45 }, musicOn: false },
-];
-
 async function applyScene(scene) {
   SOUNDS.forEach((s, i) => {
     const v = scene.ambience[s.id] ?? 0;
@@ -312,6 +301,40 @@ function clearPad() {
 // ---------- view ----------
 const ui = {};
 const message = (text) => (ui.status.textContent = text);
+
+/** What the panel modules in ui/ get to see and call. Panels never import app.js. */
+const ctx = {
+  ui,
+  state,
+  audio,
+  meta,
+  STYLES,
+  SOUNDS,
+  GROUPS,
+  ids,
+  muted,
+  styleIndex,
+  get playing() {
+    return playing;
+  },
+  get busy() {
+    return busy;
+  },
+  get pausedByTimer() {
+    return pausedByTimer;
+  },
+  set pausedByTimer(v) {
+    pausedByTimer = v;
+  },
+  persist,
+  persistSoon,
+  message,
+  now,
+  render,
+  boot,
+  setPlaying,
+  applyScene,
+};
 
 function build() {
   ui.play = h('button.play', { onclick: () => setPlaying(!playing), 'data-key': 'Space' });
@@ -452,31 +475,7 @@ function build() {
     h('p.muted.hint', {}, 'Click a step: loud, soft, off. Your beat replaces the drums of whatever is playing.'),
   );
 
-  ui.help = h(
-    'dialog',
-    {},
-    h('h3', {}, 'Keyboard controls'),
-    h('table', {}, HELP.map(([k, what]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, what)))),
-    h('button', { onclick: () => ui.help.close() }, 'Close'),
-  );
-  ui.timer = createTimer({
-    pauseSound: state.timerPause,
-    setPauseSound: (on) => ((state.timerPause = on), persist()),
-    clock: workerTimers(),
-    chime: () => audio.chime(),
-    wake: () => boot().catch(() => {}),
-    onFinish: async () => {
-      while (busy) await new Promise((r) => setTimeout(r, 100));
-      if (!playing) return;
-      await setPlaying(false);
-      pausedByTimer = true;
-    },
-    onStart: (phase) => {
-      // a break stays quiet; the next focus phase brings the sound back
-      if (phase === 'Focus' && pausedByTimer) setPlaying(true);
-    },
-  });
-  ui.scenes = {};
+  buildHelp(ctx);
   ui.mix = h('div.mix', {});
   ui.tabsMain = createTabs(
     [
@@ -498,27 +497,7 @@ function build() {
     h(
       'div.shell',
       {},
-      h(
-        'aside.rail',
-        {},
-        h('h4', { style: 'padding:0 10px' }, 'Scenes'),
-        h('nav.vlist', { 'aria-label': 'Scenes' }, SCENES.map((s, i) => (ui.scenes[s.name] = h('button', { onclick: () => applyScene(s), 'data-key': String(i + 1) }, h('span', {}, s.name))))),
-        ui.timer,
-        h(
-          'footer.railfoot',
-          {},
-          'Press ',
-          h('kbd', {}, 'H'),
-          ' for keyboard controls.',
-          h('br'),
-          'Rust engine, running as WebAssembly.',
-          h('br'),
-          h('a', { href: 'https://github.com/SiroArt/Focus-Sounds' }, 'Source'),
-          ' · ',
-          h('a', { href: 'https://github.com/SiroArt/Focus-Sounds/blob/main/LICENSE' }, 'AGPL-3.0-or-later'),
-          h('span.v.version', { title: `Focus Sounds ${__APP_VERSION__} (build ${__APP_COMMIT__})` }, `v${__APP_VERSION__}`),
-        ),
-      ),
+      buildRail(ctx),
       h(
         'main',
         {},
@@ -638,7 +617,7 @@ function render() {
     box.indeterminate = !box.checked && on.some(Boolean);
   }
   ui.preset.hidden = !state.medley;
-  for (const [name, btn] of Object.entries(ui.scenes)) btn.classList.toggle('active', state.scene === name);
+  updateRail(ctx);
   for (const [id] of PAD_ROWS) ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
   ui.padOn.textContent = state.padOn ? 'My drums: on' : 'My drums: off';
   ui.padOn.classList.toggle('active', state.padOn);
@@ -667,28 +646,6 @@ function onStatus(s) {
   } else renderNow();
 }
 
-const HELP = [
-  ['Space', 'Play / pause'],
-  ['1 – 8', 'Scenes (top row)'],
-  ['J / K', 'Previous / next music style'],
-  ['N', 'New variation'],
-  ['M', 'Medley on / off'],
-  ['U', 'Music on / off'],
-  ['F', 'Save this piece'],
-  ['↑ / ↓', 'Music volume'],
-  ['← / →', 'Noise and nature volume'],
-  ['A / S', 'Less / more energy'],
-  ['X / C', 'Slower / faster'],
-  ['Q W E R T', 'Drums, bass, chords, melody, extra'],
-  ['P / B', 'Beat pad on / off, random beat'],
-  ['G', 'Start / pause focus timer'],
-  ['L', 'Reset focus timer'],
-  ['I / O', 'Less / more softness (tames high notes)'],
-  ['0', 'Reset music sliders, layers and drums'],
-  ['H', 'This help'],
-  ['Esc', 'Close help or leave a field'],
-  ['Tab, Enter', 'Reach and press any button'],
-];
 
 function toggleLayer(layer) {
   if (layer === 'drums' && state.padOn) return message('Your beat pad is playing the drums. Press P to go back.');
