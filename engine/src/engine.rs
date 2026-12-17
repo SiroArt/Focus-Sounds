@@ -525,6 +525,31 @@ impl Engine {
     }
 
     // ---------- audio ----------
+    /// The style's loudness trim; across a morph it glides from one style's to the other's.
+    fn trim_target(&self) -> f32 {
+        match &self.cur.morph {
+            Some(m) => {
+                let p = ((self.bar as f32 + (self.beat as f32 / STYLES[self.cur.style].bpb as f32)) / self.cur.bars as f32).clamp(0.0, 1.0);
+                let p = p * p * (3.0 - 2.0 * p);
+                STYLES[self.cur.style].trim + (STYLES[m.b.style].trim - STYLES[self.cur.style].trim) * p
+            }
+            None => STYLES[self.cur.style].trim,
+        }
+    }
+
+    /// Opens the new section's sound over about one bar.
+    fn open_up(&mut self, n: usize) {
+        if self.open_on {
+            let steps = n as f32 / self.sr;
+            self.open_fc *= (3.5 * steps).exp();
+            if self.open_fc > 18000.0 {
+                self.open_on = false;
+                self.open[0] = Svf::default();
+                self.open[1] = Svf::default();
+            }
+        }
+    }
+
     pub fn render(&mut self, n: usize) {
         let n = n.min(MAXF);
         self.blocks = self.blocks.wrapping_add(1);
@@ -558,14 +583,7 @@ impl Engine {
         let a_soft = 1.0 - (-1.0 / (0.2 * sr)).exp();
         let agc_a = 1.0 - (-1.0 / (2.5 * sr)).exp();
         let agc_g = 1.0 - (-1.0 / (3.0 * sr)).exp();
-        let trim_target = match &self.cur.morph {
-            Some(m) => {
-                let p = ((self.bar as f32 + (self.beat as f32 / STYLES[self.cur.style].bpb as f32)) / self.cur.bars as f32).clamp(0.0, 1.0);
-                let p = p * p * (3.0 - 2.0 * p);
-                STYLES[self.cur.style].trim + (STYLES[m.b.style].trim - STYLES[self.cur.style].trim) * p
-            }
-            None => STYLES[self.cur.style].trim,
-        };
+        let trim_target = self.trim_target();
         let a_trim = 1.0 - (-1.0 / (1.0 * sr)).exp();
         let wet = 0.85;
         for i in 0..n {
@@ -609,16 +627,7 @@ impl Engine {
         }
         self.ambl = al;
         self.ambr = ar;
-        if self.open_on {
-            // open the new section's sound over about one bar
-            let steps = n as f32 / sr;
-            self.open_fc *= (3.5 * steps).exp();
-            if self.open_fc > 18000.0 {
-                self.open_on = false;
-                self.open[0] = Svf::default();
-                self.open[1] = Svf::default();
-            }
-        }
+        self.open_up(n);
         self.update_status();
     }
 
