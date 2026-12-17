@@ -3,8 +3,12 @@ import { h } from './ui/dom.js';
 import { load, save } from './ui/store.js';
 import { Audio, PARAM, CMD, loadMeta, workerTimers } from './audio.js';
 import { createTabs } from './ui/tabs.js';
-import { KEYS_NAMES, LAYERS, LAYER_KEYS, PAD_ROWS, emptyPad, byGroup } from './ui/consts.js';
-import { slider } from './ui/slider.js';
+import { KEYS_NAMES, LAYERS, LAYER_KEYS, PAD_ROWS, emptyPad } from './ui/consts.js';
+import { buildPlayback, updatePlayback, renderMix, syncSliders } from './ui/playback.js';
+import { buildStyles, updateStyles, onSearch } from './ui/styles.js';
+import { buildSounds } from './ui/sounds.js';
+import { buildPad, updatePad } from './ui/pad.js';
+import { buildSaved, updateSaved } from './ui/saved.js';
 import { buildTopbar, updatePlay, updateNow } from './ui/topbar.js';
 import { buildHelp } from './ui/help.js';
 import { SCENES, buildRail, updateRail } from './ui/rail.js';
@@ -199,7 +203,7 @@ async function applyScene(scene) {
   }
   state.scene = scene.name;
   persist();
-  syncSliders();
+  syncSliders(ctx);
   if (!playing) await setPlaying(true);
   render();
 }
@@ -219,7 +223,7 @@ function resetSliders() {
   audio.set(PARAM.energy, state.energy);
   audio.set(PARAM.muted, 0);
   audio.set(PARAM.padOn, 0);
-  syncSliders();
+  syncSliders(ctx);
   persist();
   render();
   message('Sliders reset.');
@@ -335,151 +339,31 @@ const ctx = {
   boot,
   setPlaying,
   applyScene,
+  resetSliders,
+  jump,
+  setMedley,
+  addFavorite,
+  toggleLayer,
+  chooseGenre,
+  toggleMedleyGenre,
+  toggleGroup,
+  usePreset,
+  cyclePad,
+  setPadOn,
+  randomPad,
+  clearPad,
+  playFavorite,
 };
 
 function build() {
-  ui.reset = h('button.reset', { onclick: resetSliders, 'data-key': '0', title: 'Put music sliders and layers back (noise stays as it is)' }, 'Reset');
-  ui.status = h('p.muted.status', { role: 'status' });
-  ui.next = h('button', { onclick: jump, 'data-key': 'N' }, 'New variation');
-  ui.medley = h('button', { onclick: () => setMedley(!state.medley), 'data-key': 'M' });
-  ui.music = h('button', {
-    'data-key': 'U',
-    onclick: () => {
-      state.musicOn = !state.musicOn;
-      audio.set(PARAM.musicOn, state.musicOn ? 1 : 0);
-      persist();
-      render();
-    },
-  });
-  ui.fav = h('button', { onclick: addFavorite, 'data-key': 'F' }, 'Save');
-
-  ui.musicVol = slider('Music volume', state.musicVolume, (v) => {
-    state.musicVolume = v;
-    audio.set(PARAM.musicVolume, v);
-    persistSoon();
-  });
-  ui.energy = slider('Energy', state.energy, (v) => {
-    state.energy = v;
-    audio.set(PARAM.energy, v);
-    persistSoon();
-  });
-  ui.tempo = slider(
-    'Tempo',
-    state.tempo,
-    (v) => {
-      state.tempo = v;
-      audio.set(PARAM.tempo, v);
-      persistSoon();
-    },
-    { min: 0.75, max: 1.25 },
-  );
-  ui.softness = slider('Softness', state.softness, (v) => {
-    state.softness = v;
-    audio.set(PARAM.softness, v);
-    persistSoon();
-  });
-  ui.softness.title = 'Takes the edge off high notes';
-
-  ui.layers = Object.fromEntries(LAYERS.map((l, i) => [l, h('button', { onclick: () => toggleLayer(l), 'data-key': LAYER_KEYS[i].toUpperCase(), title: l === 'melody' ? 'The tune' : l === 'extra' ? 'Extra sounds: arps, banjo, shimmer' : `Turn the ${l} off or on` }, l === 'melody' ? 'lead' : l)]));
-
-  ui.genres = {};
-  ui.groups = {};
-  const makeCard = (g) => {
-    const include = h('input', { type: 'checkbox', title: 'Include in medley', 'aria-label': `Include ${g.name} in medley`, onchange: () => toggleMedleyGenre(g.id) });
-    const card = h('button.card', { onclick: () => chooseGenre(g.id), title: g.blurb }, h('b', {}, g.name), h('small', {}, g.blurb));
-    ui.genres[g.id] = { card, include };
-    return h('div.cardwrap', {}, card, include);
-  };
-  ui.groupTabs = createTabs(
-    byGroup(STYLES).map(([group, list]) => ({
-      id: group,
-      label: group,
-      badge: list.length,
-      panel: [
-        h('label.grouptick.muted', {}, (ui.groups[group] = h('input', { type: 'checkbox', onchange: () => toggleGroup(group) })), `Include all ${list.length} styles in Medley`),
-        h('div.cards', {}, list.map(makeCard)),
-      ],
-    })),
-    { chips: true, label: 'Style groups' },
-  );
-  // search: results fill the same grid cell as the groups, so the page never changes height
-  ui.hits = h('div.tp.hitsp', {});
-  ui.groupTabs.append(ui.hits);
-  ui.search = h('input', { type: 'search', placeholder: `Search ${STYLES.length} styles`, 'aria-label': 'Search styles', oninput: onSearch });
-  ui.hitButtons = {};
-  const stylesPanel = h(
-    'div',
-    {},
-    h(
-      'div.stylehead',
-      {},
-      h('label.search', {}, h('span.muted', {}, 'Find'), ui.search),
-      (ui.preset = h('button', { onclick: usePreset, title: "The current style's group and the groups next to it" }, 'Similar to current style')),
-    ),
-    h('p.muted.hint', {}, 'The tick boxes choose which styles Medley may use. A group box ticks all of its styles.'),
-    ui.groupTabs,
-  );
-
-  ui.sounds = {};
-  const columns = byGroup(SOUNDS).map(([group, list]) =>
-    h(
-      'div',
-      {},
-      h('h4', {}, group),
-      list.map((s) => {
-        const i = SOUNDS.indexOf(s);
-        const el = slider(s.name, state.ambience[s.id] ?? 0, (v) => {
-          state.ambience[s.id] = v;
-          audio.set(PARAM.ambience + i, v);
-          persistSoon();
-          renderMix();
-        });
-        if (s.hint) el.title = s.hint;
-        ui.sounds[s.id] = el;
-        return el;
-      }),
-    ),
-  );
-  ui.ambVol = slider('All ambience', state.ambienceVolume, (v) => {
-    state.ambienceVolume = v;
-    audio.set(PARAM.ambienceMaster, v);
-    persistSoon();
-  });
-  const soundsPanel = h('div.sounds', {}, h('div.soundtop', {}, ui.ambVol), h('div.two', {}, columns), h('p.muted.hint', {}, 'Reset never touches noise or nature.'));
-
-  ui.favs = h('ul.favs', {});
-
-  ui.padCells = {};
-  const padGrid = h(
-    'div.pad',
-    {},
-    h('div.padrow.head', {}, h('span', {}), Array.from({ length: 16 }, (_, i) => h('span.c', {}, i % 4 === 0 ? String(i / 4 + 1) : ''))),
-    PAD_ROWS.map(([id, label]) =>
-      h(
-        'div.padrow',
-        {},
-        h('span', {}, label),
-        (ui.padCells[id] = Array.from({ length: 16 }, (_, i) => h('button.cell', { onclick: () => cyclePad(id, i), 'aria-label': `${label} step ${i + 1}` }))),
-      ),
-    ),
-  );
-  ui.padOn = h('button', { 'data-key': 'P', onclick: () => setPadOn(!state.padOn) });
-  const padPanel = h(
-    'div',
-    {},
-    h('div.row', { style: 'margin-bottom:12px' }, ui.padOn, h('button', { onclick: randomPad, 'data-key': 'B' }, 'Random beat'), h('button', { onclick: clearPad }, 'Clear')),
-    padGrid,
-    h('p.muted.hint', {}, 'Click a step: loud, soft, off. Your beat replaces the drums of whatever is playing.'),
-  );
-
+  const hero = buildPlayback(ctx);
   buildHelp(ctx);
-  ui.mix = h('div.mix', {});
   ui.tabsMain = createTabs(
     [
-      { id: 'styles', label: 'Styles', panel: stylesPanel },
-      { id: 'sounds', label: 'Sounds', panel: soundsPanel },
-      { id: 'pad', label: 'Beat pad', panel: padPanel },
-      { id: 'saved', label: 'Saved', badge: state.favorites.length, panel: ui.favs },
+      { id: 'styles', label: 'Styles', panel: buildStyles(ctx) },
+      { id: 'sounds', label: 'Sounds', panel: buildSounds(ctx) },
+      { id: 'pad', label: 'Beat pad', panel: buildPad(ctx) },
+      { id: 'saved', label: 'Saved', badge: state.favorites.length, panel: buildSaved(ctx) },
     ],
     { label: 'Music, sounds, beat pad and saved pieces' },
   );
@@ -493,105 +377,23 @@ function build() {
       h(
         'main',
         {},
-        h(
-          'section.panel.hero',
-          {},
-          h('h4.eyebrow2', {}, 'Playback'),
-          h('div.controls', {}, h('div.seg', {}, ui.next, ui.fav, ui.medley, ui.music)),
-          h('div.slidehead', {}, h('h4', {}, 'Tuning ', h('span.muted', { style: 'text-transform:none;letter-spacing:0;font-weight:400' }, '· sliders and layers')), ui.reset),
-          h('div.sliders', {}, ui.musicVol, ui.energy, ui.softness, ui.tempo),
-          h('div.seg.layers.tuninglayers', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers)),
-          ui.mix,
-          ui.status,
-        ),
+        hero,
         h('section.panel', {}, ui.tabsMain),
       ),
     ),
   );
 }
 
-function onSearch() {
-  const q = ui.search.value.trim().toLowerCase();
-  ui.groupTabs.classList.toggle('searching', q !== '');
-  ui.hits.replaceChildren();
-  ui.hitButtons = {};
-  if (!q) return;
-  const found = STYLES.filter((g) => `${g.name} ${g.blurb} ${g.group}`.toLowerCase().includes(q));
-  ui.hits.append(
-    found.length
-      ? h(
-          'div.cards',
-          {},
-          found.map((g) => (ui.hitButtons[g.id] = h('button.hit', { onclick: () => chooseGenre(g.id), title: g.blurb }, h('b', {}, g.name), h('small', {}, `${g.group} · ${g.blurb}`)))),
-        )
-      : h('p.muted.nohits', {}, 'No style matches.'),
-  );
-  render();
-}
-
-/** The noise and nature that are on, as chips; a link to the place to change them. */
-function renderMix() {
-  const on = SOUNDS.filter((s) => (state.ambience[s.id] ?? 0) > 0.004);
-  ui.mix.replaceChildren(
-    h('span.muted', {}, 'Mix'),
-    ...(on.length ? on.map((s) => h('span.chip', {}, s.name, h('b', {}, `${Math.round(state.ambience[s.id] * 100)}%`))) : [h('span.none', {}, 'No noise or nature')]),
-    h('button.go', { onclick: () => ui.tabsMain.select('sounds', true) }, 'Edit in Sounds'),
-  );
-}
-
-function syncSliders() {
-  for (const s of SOUNDS) ui.sounds[s.id].set(state.ambience[s.id] ?? 0);
-  ui.energy.set(state.energy);
-  ui.musicVol.set(state.musicVolume);
-  ui.tempo.set(state.tempo);
-  ui.softness.set(state.softness);
-  ui.ambVol.set(state.ambienceVolume);
-  renderMix();
-}
-
 let shownSection = -1;
 
 function render() {
   updatePlay(ctx);
-  ui.medley.textContent = state.medley ? 'Medley: on' : 'Medley: off';
-  ui.medley.classList.toggle('active', state.medley);
-  ui.music.textContent = state.musicOn ? 'Music: on' : 'Music: off';
-  ui.music.classList.toggle('active', state.musicOn);
-  const p = now();
-  const layerMask = STYLES[p.idx]?.layers ?? 31;
-  LAYERS.forEach((l, i) => ui.layers[l].classList.toggle('active', !muted.has(l) && !!(layerMask & (1 << i)) && !(l === 'drums' && state.padOn)));
-  const currentId = ids[p.pending >= 0 ? p.pending : p.idx];
-  for (const [id, { card, include }] of Object.entries(ui.genres)) {
-    const cur = id === currentId && state.musicOn;
-    card.classList.toggle('active', cur);
-    card.classList.toggle('current', cur);
-    include.checked = state.medleyGenres.includes(id);
-  }
-  for (const [id, hit] of Object.entries(ui.hitButtons ?? {})) hit.classList.toggle('current', id === currentId && state.musicOn);
-  for (const [group, box] of Object.entries(ui.groups)) {
-    const on = STYLES.filter((g) => g.group === group).map((g) => state.medleyGenres.includes(g.id));
-    box.checked = on.every(Boolean);
-    box.indeterminate = !box.checked && on.some(Boolean);
-  }
-  ui.preset.hidden = !state.medley;
+  updatePlayback(ctx);
+  updateStyles(ctx);
   updateRail(ctx);
-  for (const [id] of PAD_ROWS) ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
-  ui.padOn.textContent = state.padOn ? 'My drums: on' : 'My drums: off';
-  ui.padOn.classList.toggle('active', state.padOn);
-  ui.favs.replaceChildren(
-    ...(state.favorites.length
-      ? state.favorites.map((f, i) =>
-          h(
-            'li',
-            {},
-            h('button.link', { onclick: () => playFavorite(f) }, h('b', {}, f.label.split(' · ')[0]), h('span.muted', {}, `${f.label.split(' · ').slice(1).join(' · ')} · #${f.seed}`)),
-            h('button.link', { 'aria-label': 'Remove', onclick: () => (state.favorites.splice(i, 1), persist(), render()) }, '✕'),
-          ),
-        )
-      : [h('li.muted', {}, 'Press F to save a piece you like.')]),
-  );
-  ui.tabsMain.badge('saved', state.favorites.length);
-  renderMix();
+  updatePad(ctx);
+  updateSaved(ctx);
+  renderMix(ctx);
   updateNow(ctx);
 }
 
@@ -662,7 +464,7 @@ document.addEventListener('keydown', (e) => {
     if (key === 'escape') {
       if (target === ui.search && target.value) {
         target.value = '';
-        onSearch();
+        onSearch(ctx);
       }
       target.blur();
     } else if (key === 'enter' && target === ui.search) Object.values(ui.hitButtons)[0]?.click();
