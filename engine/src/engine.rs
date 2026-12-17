@@ -10,11 +10,22 @@ use crate::theory::*;
 pub const MAXF: usize = 512;
 const VOICES: usize = 64;
 const NLAYERS: usize = 5;
-/// The melody is a layer behind, not a lead: a little quieter, darker, lower
-const MELODY_GAIN: f32 = 0.85;
-const MELODY_BRIGHT: f32 = 0.75;
-const MELODY_LPF: f32 = 2800.0;
-const BASS_GAIN: f32 = 0.4;
+/// How each layer sits in the mix, indexed by layer (drums, bass, chords, melody, extra).
+/// The bass is balanced by ear: its raw patches carry most of the energy of a piece.
+/// The melody is a layer behind, not a lead: a little quieter, darker, lower.
+struct LayerMix {
+    gain: f32,
+    bright: f32,
+    /// an extra low-pass on the voice, in Hz
+    lpf: Option<f32>,
+}
+const LAYER_MIX: [LayerMix; NLAYERS] = [
+    LayerMix { gain: 1.0, bright: 1.0, lpf: None },
+    LayerMix { gain: 0.4, bright: 1.0, lpf: None },
+    LayerMix { gain: 1.0, bright: 1.0, lpf: None },
+    LayerMix { gain: 0.85, bright: 0.75, lpf: Some(2800.0) },
+    LayerMix { gain: 1.0, bright: 1.0, lpf: None },
+];
 
 pub struct Engine {
     pub sr: f32,
@@ -502,13 +513,11 @@ impl Engine {
         let bright = 0.55 + 0.9 * self.energy;
         let v = &mut self.voices[idx];
         match ev.kind {
-            // the bass is balanced by ear against the other layers: its raw patches carry most of the energy of a piece
             Kind::Note { patch, midi, dur } => {
-                let mel = ev.layer == L_MELODY;
-                let vel = ev.vel * if ev.layer == L_BASS { BASS_GAIN } else if mel { MELODY_GAIN } else { 1.0 };
-                v.start_note(patch, midi, vel, dur * 60.0 / bpm, sr, if mel { bright * MELODY_BRIGHT } else { bright }, ev.layer, age);
-                if mel {
-                    v.soften(MELODY_LPF);
+                let mix = &LAYER_MIX[(ev.layer as usize).min(NLAYERS - 1)];
+                v.start_note(patch, midi, ev.vel * mix.gain, dur * 60.0 / bpm, sr, bright * mix.bright, ev.layer, age);
+                if let Some(fc) = mix.lpf {
+                    v.soften(fc);
                 }
             }
             Kind::Hit { perc, pan } => v.start_perc(perc, ev.vel, sr, ev.layer, age, pan, 1.0),
