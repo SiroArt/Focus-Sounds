@@ -53,9 +53,9 @@ const state = load({
   favorites: [],
   pad: emptyPad(),
   padOn: false,
-  light: false,
 });
 // whatever an older save held: keep only what this version understands
+delete state.light; // light mode was removed
 if (!ids.includes(state.genreId)) state.genreId = ids[0];
 state.medleyGenres = (Array.isArray(state.medleyGenres) ? state.medleyGenres : []).filter((id) => ids.includes(id));
 if (!state.medleyGenres.length) state.medleyGenres = [...ids];
@@ -89,7 +89,6 @@ function pushAll() {
   audio.set(PARAM.energy, state.energy);
   audio.set(PARAM.tempo, state.tempo);
   audio.set(PARAM.softness, state.softness);
-  audio.set(PARAM.light, state.light ? 1 : 0);
   audio.set(PARAM.muted, mutedMask());
   audio.set(PARAM.musicOn, state.musicOn ? 1 : 0);
   SOUNDS.forEach((s, i) => audio.set(PARAM.ambience + i, state.ambience[s.id] ?? 0));
@@ -479,17 +478,6 @@ function build() {
       ),
     ),
   );
-  // Light mode: single-oscillator saws and a smaller reverb. Lower quality, much less CPU. A device setting, so Reset never touches it.
-  ui.light = h('button', {
-    'data-key': 'Z',
-    title: 'Lower sound quality, much less CPU. Try it if the music crackles or distorts.',
-    onclick: () => {
-      state.light = !state.light;
-      audio.set(PARAM.light, state.light ? 1 : 0);
-      persist();
-      render();
-    },
-  });
   ui.padOn = h('button', { 'data-key': 'P', onclick: () => setPadOn(!state.padOn) });
   const padPanel = h(
     'div',
@@ -576,7 +564,7 @@ function build() {
           h('div.controls', {}, h('div.seg', {}, ui.next, ui.fav, ui.medley, ui.music)),
           h('div.slidehead', {}, h('h4', {}, 'Tuning ', h('span.muted', { style: 'text-transform:none;letter-spacing:0;font-weight:400' }, '· sliders and layers')), ui.reset),
           h('div.sliders', {}, ui.musicVol, ui.energy, ui.softness, ui.tempo),
-          h('div.seg.layers.tuninglayers', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers), ui.light),
+          h('div.seg.layers.tuninglayers', {}, h('span.muted', {}, 'Layers'), Object.values(ui.layers)),
           ui.mix,
           ui.status,
         ),
@@ -687,8 +675,6 @@ function render() {
   ui.preset.hidden = !state.medley;
   for (const [name, btn] of Object.entries(ui.scenes)) btn.classList.toggle('active', state.scene === name);
   for (const [id] of PAD_ROWS) ui.padCells[id].forEach((cell, i) => (cell.dataset.v = state.pad[id][i]));
-  ui.light.textContent = state.light ? 'Light mode: on' : 'Light mode: off';
-  ui.light.classList.toggle('active', state.light);
   ui.padOn.textContent = state.padOn ? 'My drums: on' : 'My drums: off';
   ui.padOn.classList.toggle('active', state.padOn);
   ui.favs.replaceChildren(
@@ -733,7 +719,6 @@ const HELP = [
   ['G', 'Start / pause focus timer'],
   ['L', 'Reset focus timer'],
   ['I / O', 'Less / more softness (tames high notes)'],
-  ['Z', 'Light mode on / off (lower quality, less CPU)'],
   ['0', 'Reset music sliders, layers and drums'],
   ['H', 'This help'],
   ['Esc', 'Close help or leave a field'],
@@ -777,7 +762,6 @@ const KEYS = {
   b: randomPad,
   g: () => click('[data-key=G]'),
   l: () => click('[data-key=L]'),
-  z: () => ui.light.click(),
   i: () => nudge(ui.softness, -0.1),
   o: () => nudge(ui.softness, 0.1),
   0: resetSliders,

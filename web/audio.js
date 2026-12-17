@@ -3,7 +3,7 @@ import wasmUrl from 'engine-wasm';
 import workletSource from './worklet.js?raw';
 
 export const PARAM = {
-  musicVolume: 0, ambienceMaster: 1, energy: 2, tempo: 3, softness: 4, light: 5, muted: 6, padOn: 7, musicOn: 8, playing: 9, ambience: 10,
+  musicVolume: 0, ambienceMaster: 1, energy: 2, tempo: 3, softness: 4, muted: 6, padOn: 7, musicOn: 8, playing: 9, ambience: 10,
 };
 export const CMD = { style: 1, variation: 2, piece: 3, medley: 4, pad: 5 };
 

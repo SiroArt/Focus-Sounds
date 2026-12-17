@@ -46,7 +46,7 @@ pub extern "C" fn fs_set(id: u32, v: f32) {
         2 => e.set_energy(v),
         3 => e.set_tempo(v),
         4 => e.set_softness(v),
-        5 => e.set_light(v > 0.5),
+        // 5 was light mode (removed); the number stays free so the others keep theirs
         6 => e.set_muted(v as u32),
         7 => e.set_pad_on(v > 0.5),
         8 => e.set_music_on(v > 0.5),

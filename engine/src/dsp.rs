@@ -216,7 +216,6 @@ pub struct Reverb {
     pre_a: f32,
     pub feedback: f32,
     pub damp: f32,
-    light: bool,
 }
 
 const COMBS: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
@@ -235,32 +234,25 @@ impl Reverb {
             pre_a: one_pole_coef(5500.0, sr),
             feedback: 0.84,
             damp: 0.35,
-            light: false,
         }
-    }
-    pub fn set_light(&mut self, light: bool) {
-        self.light = light;
     }
     #[inline]
     pub fn run(&mut self, x: f32) -> (f32, f32) {
         let x = self.pre.lp(x, self.pre_a) * 0.015;
         let (mut l, mut r) = (0.0, 0.0);
-        let nc = if self.light { 4 } else { 8 };
-        let na = if self.light { 2 } else { 4 };
-        for c in self.cl.iter_mut().take(nc) {
+        for c in self.cl.iter_mut() {
             l += c.run(x, self.feedback, self.damp);
         }
-        for c in self.cr.iter_mut().take(nc) {
+        for c in self.cr.iter_mut() {
             r += c.run(x, self.feedback, self.damp);
         }
-        for a in self.al.iter_mut().take(na) {
+        for a in self.al.iter_mut() {
             l = a.run(l);
         }
-        for a in self.ar.iter_mut().take(na) {
+        for a in self.ar.iter_mut() {
             r = a.run(r);
         }
-        let g = if self.light { 2.0 } else { 1.0 };
-        (l * g, r * g)
+        (l, r)
     }
 }
 

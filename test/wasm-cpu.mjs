@@ -11,13 +11,12 @@ const meta = (() => {
   const n = x.fs_meta_len();
   return JSON.parse(new TextDecoder().decode(new Uint8Array(x.memory.buffer, p, n)));
 })();
-const run = (style, light) => {
+const run = (style) => {
   x.fs_init(48000, 12345);
   x.fs_set(9, 1); // playing
   x.fs_set(2, 1); // full energy
   x.fs_set(1, 1);
   for (let i = 0; i < 12; i++) x.fs_set(10 + i, 0.6);
-  x.fs_set(5, light ? 1 : 0);
   x.fs_cmd(1, style, 777, 0, 0);
   for (let i = 0; i < 400; i++) x.fs_render(128); // warm up the JIT and the music
   const blocks = 3000;
@@ -31,14 +30,10 @@ const run = (style, light) => {
   return { mean: (performance.now() - t0) / blocks, slow };
 };
 let worst = { mean: 0 };
-let worstLight = { mean: 0 };
 for (let s = 0; s < meta.styles.length; s++) {
-  const r = run(s, false);
-  const l = run(s, true);
+  const r = run(s);
   if (r.mean > worst.mean) worst = { ...r, id: meta.styles[s].id };
-  if (l.mean > worstLight.mean) worstLight = { ...l, id: meta.styles[s].id };
 }
 console.log(`block budget ${budget.toFixed(2)} ms`);
 check(worst.mean < budget * 0.35, `heaviest style ${worst.id}: ${worst.mean.toFixed(3)} ms mean, ${worst.slow.toFixed(2)} ms slowest block (${((worst.mean / budget) * 100).toFixed(0)} % of the budget)`);
-check(worstLight.mean < budget * 0.35, `light mode stays well inside the budget: ${worstLight.mean.toFixed(3)} ms (${worstLight.id})`);
 done();

@@ -158,7 +158,6 @@ pub struct Voice {
     rev: f32,
     dly: f32,
     vib_ph: f32,
-    light: bool,
     burst_left: u8,
     burst_in: i32,
     fade: f32,
@@ -209,7 +208,6 @@ impl Voice {
             rev: 0.0,
             dly: 0.0,
             vib_ph: 0.0,
-            light: false,
             burst_left: 0,
             burst_in: 0,
             fade: 0.0,
@@ -219,11 +217,10 @@ impl Voice {
         }
     }
 
-    pub fn start_note(&mut self, p: &Patch, midi: f32, vel: f32, dur_s: f32, sr: f32, bright: f32, light: bool, layer: u8, age: u64) {
+    pub fn start_note(&mut self, p: &Patch, midi: f32, vel: f32, dur_s: f32, sr: f32, bright: f32, layer: u8, age: u64) {
         self.reset(layer, age);
         self.perc = false;
         self.p = *p;
-        self.light = light;
         self.freq = crate::theory::hz(midi);
         self.vel = vel;
         self.bright = bright;
@@ -449,17 +446,16 @@ impl Voice {
                         pulse(self.ph[0], dt, p.pw) * 0.8
                     }
                     Osc::Super => {
-                        let cnt = if self.light { 1 } else { 5 };
                         let mut acc = 0.0;
-                        for k in 0..cnt {
-                            let dtk = if cnt == 1 { dt } else { dt * self.dets[k] };
+                        for k in 0..5 {
+                            let dtk = dt * self.dets[k];
                             self.ph[k] += dtk;
                             if self.ph[k] >= 1.0 {
                                 self.ph[k] -= 1.0;
                             }
                             acc += saw(self.ph[k], dtk.min(0.45));
                         }
-                        acc / (cnt as f32).sqrt() * if cnt == 1 { 1.0 } else { 0.8 }
+                        acc / 5.0f32.sqrt() * 0.8
                     }
                     Osc::Fm => {
                         self.mph = (self.mph + dt * p.fmr).fract();

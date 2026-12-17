@@ -196,11 +196,6 @@ check((await press('KeyH')).help, 'key: H opens help');
 check(!(await press('Escape')).help, 'key: Esc closes help');
 await press('Digit2');
 check((await snap()).genre === 'ambient', 'key: 2 picks the second scene');
-await press('KeyZ');
-check(await page.evaluate(() => window.__app.state.light), 'key: Z switches light mode on');
-await sleep(1500);
-check((await audible()).rms > 0.02, 'audible in light mode');
-await press('KeyZ');
 
 // timer
 await sleep(500);

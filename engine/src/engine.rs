@@ -18,7 +18,6 @@ const BASS_GAIN: f32 = 0.4;
 
 pub struct Engine {
     pub sr: f32,
-    light: bool,
     voices: Vec<Voice>,
     rev: Reverb,
     dly: Delay,
@@ -110,7 +109,6 @@ impl Engine {
         let first = Section::new(0, seed, 0, MAJOR, 76.0);
         let mut e = Engine {
             sr,
-            light: false,
             voices: (0..VOICES).map(|i| Voice::new(0x9E37_79B9u32.wrapping_mul(i as u32 + 1))).collect(),
             rev: Reverb::new(sr),
             dly: Delay::new(sr),
@@ -208,10 +206,6 @@ impl Engine {
     }
     pub fn set_softness(&mut self, v: f32) {
         self.softness.t = v.clamp(0.0, 1.0);
-    }
-    pub fn set_light(&mut self, on: bool) {
-        self.light = on;
-        self.rev.set_light(on);
     }
     pub fn set_muted(&mut self, mask: u32) {
         let newly = (mask as u8) & !self.muted;
@@ -476,14 +470,13 @@ impl Engine {
     }
 
     fn alloc_voice(&mut self) -> usize {
-        let cap = if self.light { 40 } else { VOICES };
-        if let Some(i) = self.voices.iter().take(cap).position(|v| !v.active) {
+        if let Some(i) = self.voices.iter().position(|v| !v.active) {
             return i;
         }
         self.steals += 1;
         let mut best = 0;
         let mut lv = f32::MAX;
-        for (i, v) in self.voices.iter().enumerate().take(cap) {
+        for (i, v) in self.voices.iter().enumerate() {
             let l = v.level * if v.layer == L_DRUMS { 1.5 } else { 1.0 };
             if l < lv {
                 lv = l;
@@ -506,7 +499,6 @@ impl Engine {
         self.age += 1;
         let sr = self.sr;
         let age = self.age;
-        let light = self.light;
         let bright = 0.55 + 0.9 * self.energy;
         let v = &mut self.voices[idx];
         match ev.kind {
@@ -514,7 +506,7 @@ impl Engine {
             Kind::Note { patch, midi, dur } => {
                 let mel = ev.layer == L_MELODY;
                 let vel = ev.vel * if ev.layer == L_BASS { BASS_GAIN } else if mel { MELODY_GAIN } else { 1.0 };
-                v.start_note(patch, midi, vel, dur * 60.0 / bpm, sr, if mel { bright * MELODY_BRIGHT } else { bright }, light, ev.layer, age);
+                v.start_note(patch, midi, vel, dur * 60.0 / bpm, sr, if mel { bright * MELODY_BRIGHT } else { bright }, ev.layer, age);
                 if mel {
                     v.soften(MELODY_LPF);
                 }

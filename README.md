@@ -22,7 +22,6 @@ to any static host. Tested in Chromium (the engine and page use only standard We
 - **Music**: pick a style, or turn on **Medley** to move through the ticked styles in related keys.
 - **New variation** composes another piece. **Save** keeps one you like (same seed, key and tempo).
 - **Beat pad** replaces the drums with your own.
-- **Light mode** (key Z) lowers the sound quality for less CPU.
 - Fully usable from the keyboard: press **H** for the list. Space play/pause, 1-8 scenes, J/K style, arrows volume.
 
 **Install / offline:** the hosted page is a PWA. Use the browser's "Install" button; after the first visit it starts
