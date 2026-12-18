@@ -31,7 +31,7 @@ Open it once and click something: browsers only allow sound after a click.
 
 ## How it is built
 
-    engine/   Rust crate (cdylib + rlib): synth voices, 31 styles, composer, medley, 12 noise/nature sounds, limiter
+    engine/   Rust crate (cdylib + rlib): synth voices, 33 styles, composer, medley, 12 noise/nature sounds, limiter
     web/      page: app.js (view, keys, saved state), audio.js (loads the engine), worklet.js (audio thread), ui/
     scripts/  wasm.mjs builds the engine for the browser
     test/     browser tests (puppeteer + Chromium) and a CPU test of the WebAssembly build

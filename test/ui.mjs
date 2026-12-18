@@ -21,7 +21,7 @@ await page.evaluateOnNewDocument(() => {
 });
 await page.goto(`${url}#junk`);
 await page.waitForFunction('window.__app');
-check(await page.evaluate(() => document.querySelectorAll('.card').length === 31), '31 style buttons from the engine');
+check(await page.evaluate(() => document.querySelectorAll('.card').length === 33), '33 style buttons from the engine');
 check(await page.evaluate(() => document.querySelectorAll('.slider').length >= 16), 'sliders present');
 check(await page.$eval('footer a[href="https://github.com/SiroArt/Focus-Sounds"]', (a) => a.textContent === 'Source'), 'footer links to the source repository');
 check(await page.evaluate(() => window.__app.state.genreId === 'lofi'), 'a broken old save falls back to defaults');

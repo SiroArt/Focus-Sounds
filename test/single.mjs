@@ -13,7 +13,7 @@ page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('request', (r) => !/^(data|blob|file):/.test(r.url()) && problems.push(`foreign request ${r.url()}`));
 await page.goto(file);
 await page.waitForFunction('window.__app', { timeout: 15000 });
-check(await page.evaluate(() => document.querySelectorAll('.card').length === 31), '31 styles listed from file://');
+check(await page.evaluate(() => document.querySelectorAll('.card').length === 33), '33 styles listed from file://');
 await page.click('button.play');
 await sleep(2500);
 const cap = await page.evaluate(async () => {

@@ -10,7 +10,7 @@ V2 = engine rewritten in Rust (WebAssembly in an AudioWorklet). V1 (Strudel) liv
 - Noise and nature are synthesised live, endless, no loops and no loop seams (V1 used 7-47 s buffers).
 - Pieces are deterministic from a seed; saved pieces store seed, key, mode, tempo.
 - The music is composed by rules in Rust (`engine/src/styles.rs` + `compose.rs`), not by hand-written Strudel code.
-  **The 31 styles are therefore new compositions in the old styles' spirit, not the same tunes.**
+  **The 33 styles are therefore new compositions in the old styles' spirit, not the same tunes.**
 - Removed: the Strudel code view/editor (key V), the debug panel and the audio probe tooling.
 - New: automatic levelling so every piece sits at about the same loudness; typically 3-20 voices sounding at once (V1-style note cutting is tested against).
 

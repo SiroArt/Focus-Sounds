@@ -33,7 +33,7 @@ await page.evaluate(() => {
 });
 const m1 = await metrics();
 check(m1.h === base.h, `search results do not change the page height (${m1.h} vs ${base.h})`);
-check(await page.evaluate(() => document.querySelectorAll('.card').length === 31), 'the 31 style cards stay in place while searching');
+check(await page.evaluate(() => document.querySelectorAll('.card').length === 33), 'the 33 style cards stay in place while searching');
 await page.evaluate(() => {
   const s = document.querySelector('input[type=search]');
   s.value = '';

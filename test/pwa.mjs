@@ -32,7 +32,7 @@ try {
   const offline = await browser.newPage();
   await offline.goto(url, { waitUntil: 'load' });
   await offline.waitForSelector('footer .version', { timeout: 10000 });
-  check(await offline.evaluate(() => typeof window.__app === 'object' && document.querySelectorAll('.card').length === 31), 'page starts with all 31 styles with the server stopped');
+  check(await offline.evaluate(() => typeof window.__app === 'object' && document.querySelectorAll('.card').length === 33), 'page starts with all 33 styles with the server stopped');
   await offline.click('button.play');
   await sleep(2000);
   const rms = await offline.evaluate(async () => {
@@ -80,7 +80,7 @@ if (v1) {
   check(caches2.length === 1 && caches2[0].includes(version), `old caches deleted, only ${caches2.join(',')} remains`);
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.card', { timeout: 10000 });
-  check((await p.evaluate(() => document.querySelectorAll('.card').length)) === 31, 'second visit runs V2 from its cache');
+  check((await p.evaluate(() => document.querySelectorAll('.card').length)) === 33, 'second visit runs V2 from its cache');
   await b2.close();
   next.server.close();
 } else console.log('skip: set V1_DIST to a folder with the V1 build to test the upgrade');

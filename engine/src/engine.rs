@@ -77,7 +77,7 @@ pub struct Engine {
     // settings
     pub style: usize,
     pub medley: bool,
-    pub mask: u32,
+    pub mask: u64,
     pub energy: f32,
     tempo: Smooth,
     softness: Smooth,
@@ -161,7 +161,7 @@ impl Engine {
             rng: Rng::new(seed as u64),
             style: 0,
             medley: false,
-            mask: u32::MAX >> 1,
+            mask: u64::MAX >> 1,
             energy: 0.45,
             tempo: Smooth::new(1.0),
             softness: Smooth::new(0.3),
@@ -240,7 +240,7 @@ impl Engine {
         self.pad_on = on;
         self.regen_remaining();
     }
-    pub fn set_medley(&mut self, on: bool, mask: u32) {
+    pub fn set_medley(&mut self, on: bool, mask: u64) {
         self.medley = on;
         self.mask = mask;
     }
@@ -367,7 +367,7 @@ impl Engine {
         let old_rh = old.rh;
         let seed = (self.rng.next() & 0xFF_FFFF) as u32;
         if self.medley {
-            let mut cands: Vec<usize> = (0..STYLES.len()).filter(|i| self.mask & (1 << i) != 0).collect();
+            let mut cands: Vec<usize> = (0..STYLES.len()).filter(|i| self.mask & (1u64 << i) != 0).collect();
             if cands.is_empty() {
                 cands.push(old_style);
             }
