@@ -8,7 +8,7 @@ fn main() {
     let to = if a[2] == "same" { from } else { STYLES.iter().position(|s| s.id == a[2]).unwrap() };
     let sr = 48000.0f32;
     let mut e = Engine::new(sr, 21);
-    if a[2] != "same" { e.set_medley(true, (1u32 << from) | (1u32 << to)); }
+    if a[2] != "same" { e.set_medley(true, (1u64 << from) | (1u64 << to)); }
     e.request_style(from, 5, None);
     e.set_playing(true);
     let (mut l, mut r) = (Vec::new(), Vec::new());

@@ -1,4 +1,4 @@
-//! The 31 styles. Each one is data: a kit, rhythm grids, sounds and a few rules the composer follows.
+//! The 33 styles. Each one is data: a kit, rhythm grids, sounds and a few rules the composer follows.
 //! Grid strings: `x` loud, `o` soft, `.` rest, `-` hold. Bass: 1 root, 5 fifth, 3 third, 7 seventh, 8 octave, a approach.
 //! Chords: `x` full chord, `o` soft chord, 1-5 single chord tone. Spaces are ignored.
 use crate::patches::*;
@@ -127,9 +127,19 @@ const R_TOON: &[&str] = &["x.xx.xx--x..", "x-xx-xx.x...", "x..x.xx.xx-.", "xxxx.
 // the cartoon band's progressions (plain: I IV V I and friends)
 const TOON_MAJ: &[&[u8]] = &[&[0, 3, 4, 0], &[0, 5, 1, 4], &[0, 0, 3, 4], &[0, 3, 1, 4]];
 const TOON_MIN: &[&[u8]] = &[&[0, 3, 4, 0], &[0, 5, 3, 4], &[0, 0, 3, 4]];
+// the platformer's progressions: a hop up to IV, a turn through vi, the flat-seven feel comes from Mixolydian
+const HOP_MAJ: &[&[u8]] = &[&[0, 3, 4, 0], &[0, 5, 3, 4], &[0, 4, 5, 3], &[0, 3, 0, 4]];
+// storybook island: bright and plain, with the V of the next chord now and then (the toon rules add it)
+const STORY_MAJ: &[&[u8]] = &[&[0, 3, 0, 4], &[0, 3, 1, 4], &[0, 5, 3, 4], &[0, 0, 3, 4]];
+// storybook island: a few long, singable notes with a skip, no busy runs
+const R_STORY: &[&str] = &["x--x-.x-----", "x-----x-x---", "x--x--x-----", "x-x---x-x-x-"];
+const R_HOP: &[&str] = &["x.xx.xx.x.xx.x..", "xx.x.xx.x..xx.x.", "x.x.xx.xx.x.x.xx", "x..xx.xx.x.xxx.."];
+const R_CAROL: &[&str] = &["x...x.x.x...x...", "x.x.x...x.x.x...", "x...x...x.x.x.x.", "x.x.x.x.x-------"];
+// christmas: plain and warm, with the turn toward ii and vi that carols love
+const XMAS_MAJ: &[&[u8]] = &[&[0, 3, 0, 4], &[0, 5, 3, 4], &[0, 3, 1, 4], &[0, 2, 3, 4], &[0, 5, 1, 4]];
 const R_SWING: &[&str] = &["x..x.xx..x..", "x....xx.x...", "x..x..x..xx.", "..x.xx..x..."];
 
-pub static STYLES: [Style; 31] = [
+pub static STYLES: [Style; 33] = [
     // ===== Focus
     Style {
         id: "lofi", name: "Lo-Fi Focus", group: 0, blurb: "Mellow sevenths, dusty half-asleep drums.",
@@ -320,7 +330,7 @@ pub static STYLES: [Style; 31] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.3.5.3.1.3.5.3."], 0, 0.0), ..BASE
     },
     Style {
-        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
+        id: "neon-grid", name: "Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
         bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
@@ -329,7 +339,7 @@ pub static STYLES: [Style; 31] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.5.3.2.1.2.", "1..3..5.3..2..1.", "1.3.5.3.2.3.1.5.", "1.2.1.3.2.5.3.2."], 0, 0.0), ..BASE
     },
     Style {
-        id: "grid-strings", name: "β Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",
+        id: "grid-strings", name: "Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",
         bpm: (90, 104), modes: &[MINOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 4, chord_center: 58, trim: 1.48, fill: false, kit: &KIT_RETRO,
         drums: &[["x.......x.......", NONE, "............x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-"], 12),
@@ -411,13 +421,18 @@ pub static STYLES: [Style; 31] = [
         extra: Hits::Pat(&ORGAN, &["x---------------"], 0, 0.0), ..BASE
     },
     Style {
-        id: "platformer", name: "Jump & Run", group: 8, blurb: "Bouncy swung hops, inspired by classic platform games.",
-        bpm: (100, 118), modes: &[MAJOR, MIXO], major: MAJ, minor: MIN, chord_size: 3, swing: 0.2, trim: 2.44, kit: &KIT_CHIP,
-        drums: &[["x.....x.x.....x.", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&TRI_BASS, &["1.5.1.5.1.5.8.5.", "1..51..51..5.8.5"], 12),
-        chords: Hits::Pat(&SQ_ARP, &["..x...x...x...x.", "..x..x..x..x..x."], 0, 0.0),
-        melody: Mel { kind: MelKind::Motif, patch: &PULSE_LEAD, rhythms: R_CHIP, lo: 69, hi: 91, rest: 0.2, hold: 0.7 },
-        extra: Hits::None, ..BASE
+        id: "platformer", name: "Jump & Run", group: 8, blurb: "Hopping octave bass, offbeat pulse stabs and a hook handed from lead to lead, level by level.",
+        bpm: (108, 124), modes: &[MAJOR, MIXO, LYDIAN], major: HOP_MAJ, minor: MIN, chord_size: 3, swing: 0.14, fill: false, trim: 1.79, kit: &KIT_HOP,
+        drums: &[
+            ["x.....x.x.....x.", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE],
+            ["x...x...x..x....", "....x.......x..x", NONE, "x.xxx.xxx.xxx.xx", "..............x.", NONE, NONE, NONE, NONE, NONE],
+            ["x..x....x.x.x...", "....x.......x...", NONE, "xxxxxxxxxxxxxxxx", NONE, NONE, NONE, NONE, NONE, NONE],
+        ],
+        bass: Bass::Pat(&TRI_BASS, &["1.8.1.8.5.8.5.8.", "1.1.8.1.5.5.8.5.", "1..81..85..8.8.5"], 0),
+        chords: Hits::Pat(&SQ_STAB, &["..x...x...x...x.", "..x..x..x..x..x.", "...x.o.x...x.o.x"], 0, 0.0),
+        melody: Mel { kind: MelKind::Motif, patch: &SQ_BRASS, rhythms: R_HOP, lo: 62, hi: 82, rest: 0.25, hold: 0.7 },
+        extra: Hits::Pat(&PLUCK_SOFT, &["1...3...5...3...", "1.......5.......", "1...5...3...1..."], 0, 0.0),
+        leads: &[(&SQ_BRASS, 0), (&MARIMBA, 0), (&SQ_LEAD, -12), (&SQ_BRASS, -12)], ..BASE
     },
     Style {
         id: "kart", name: "Kart Racing", group: 8, blurb: "Upbeat racing funk with slapped bass and bright brass.",
@@ -427,6 +442,35 @@ pub static STYLES: [Style; 31] = [
         chords: Hits::Pat(&CLAV, &["x..x..x...x..x..", "o.xo.xo.o.xo.x.."], 0, 0.0),
         melody: Mel { kind: MelKind::Motif, patch: &BRASS, rhythms: R_HOOK, lo: 66, hi: 88, rest: 0.25, hold: 0.8 },
         extra: Hits::Pat(&STAB, &["........x......."], 0, 0.0), ..BASE
+    },
+    // ===== added later: kept at the end of the list so every older style keeps its number (seeds, saves)
+    Style {
+        id: "storybook", name: "β Storybook Island", group: 8, blurb: "Pizzicato bounce, bongos and an ocarina tune in a hand-drawn, sunny world.",
+        bpm: (104, 116), modes: &[MAJOR], major: STORY_MAJ, minor: TOON_MIN, chord_size: 3, steps: 12, fill: false, trim: 1.73, kit: &KIT_STORY,
+        // one steady groove: kick on one and four-and, soft bongo hops, shaker triplets; variants only change the bongo
+        drums: &[
+            ["x.....x..x..", NONE, NONE, NONE, NONE, "...x.....x..", NONE, "x.ox.ox.ox.o", "..x..x..x.x.", NONE],
+            ["x.....x..x..", NONE, NONE, NONE, NONE, "...x.....x..", NONE, "x.ox.ox.ox.o", ".x..x..x....", NONE],
+        ],
+        bass: Bass::Pat(&PIZZ, &["1-.-.-5-.-.-", "1-.-.-5-.-5-"], 0),
+        chords: Hits::Pat(&UKE, &["...x.....x..", "...x.....x.x"], 0, 0.02),
+        melody: Mel { kind: MelKind::Motif, patch: &OCARINA, rhythms: R_STORY, lo: 67, hi: 81, rest: 0.25, hold: 0.85 },
+        extra: Hits::Pat(&MARIMBA, &["1.....3.....", "1.....5.....", "3.....1....."], 0, 0.0),
+        leads: &[(&OCARINA, 0), (&OCARINA, -12)], ..BASE
+    },
+    Style {
+        id: "christmas", name: "β Christmas Eve", group: 4, blurb: "Sleigh bells, music box and a warm choir: a quiet winter evening.",
+        bpm: (84, 100), modes: &[MAJOR, LYDIAN], major: XMAS_MAJ, minor: SOFT_MIN, chord_size: 4, swing: 0.08, fill: false, trim: 1.44, kit: &KIT_XMAS,
+        drums: &[
+            ["x.......x.......", NONE, NONE, NONE, NONE, "....x.......x...", NONE, "x.o.x.o.x.o.x.o.", NONE, NONE],
+            ["x.......x.....x.", NONE, NONE, NONE, NONE, "....x.......x.x.", NONE, "x.xox.xox.xox.xo", NONE, NONE],
+            ["x...x...x...x...", NONE, NONE, "..o...o...o...o.", NONE, "..x...x...x...x.", NONE, "x.o.x.o.x.o.x.o.", NONE, NONE],
+        ],
+        bass: Bass::Pat(&TRI_BASS, &["1-------5-------", "1-----5-1-----5-", "1-------1---5---"], 12),
+        chords: Hits::Pat(&HARP, &["1.2.3.2.1.2.3.5.", "1.3.5.3.2.3.5.3.", "1...3...5...3..."], 0, 0.0),
+        melody: Mel { kind: MelKind::Motif, patch: &MUSIC_BOX, rhythms: R_CAROL, lo: 67, hi: 86, rest: 0.25, hold: 1.0 },
+        extra: Hits::Pat(&PAD_CHOIR, &["x---------------"], 0, 0.0),
+        leads: &[(&MUSIC_BOX, 0), (&CHIMES, 0), (&MUSIC_BOX, 0), (&HORN, -12)], ..BASE
     },
 ];
 

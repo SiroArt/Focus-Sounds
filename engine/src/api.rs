@@ -63,7 +63,8 @@ pub extern "C" fn fs_cmd(cmd: u32, a: u32, b: u32, c: u32, d: u32) {
         1 => e.request_style(a as usize, b, None),
         2 => e.new_variation(a),
         3 => e.request_style(a as usize, b, Some(((c & 255) as u8 % 12, ((c >> 8) & 255) as u8 % 8, d as f32 / 100.0))),
-        4 => e.set_medley(a != 0, b),
+        // the medley mask is 64 bits: low word in b, high word in c
+        4 => e.set_medley(a != 0, b as u64 | (c as u64) << 32),
         5 => e.set_pad(a as usize, b as usize, c as u8),
         _ => {}
     }

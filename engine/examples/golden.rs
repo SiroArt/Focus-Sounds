@@ -39,7 +39,7 @@ fn main() {
         println!("ambience {i:2} {:016x}", hash(&mut e, 8.0));
     }
     let mut e = playing(0, 4);
-    e.set_medley(true, u32::MAX);
+    e.set_medley(true, (u32::MAX >> 1) as u64); // the 31 styles that existed when the golden file was made
     println!("medley {:016x}", hash(&mut e, 200.0));
     let mut e = playing(5, 4);
     e.set_energy(0.9); e.set_tempo(1.1); e.set_softness(0.6); e.set_muted(0b00100);

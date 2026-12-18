@@ -25,13 +25,13 @@ to any static host. Tested in Chromium (the engine and page use only standard We
 - Fully usable from the keyboard: press **H** for the list. Space play/pause, 1-8 scenes, J/K style, arrows volume.
 
 **Install / offline:** the hosted page is a PWA. Use the browser's "Install" button; after the first visit it starts
-without network, too. The version (`v2.3.0`) is shown bottom right: if it is not the latest, reload with Ctrl+Shift+R.
+without network, too. The version (`v2.4.0`) is shown bottom right: if it is not the latest, reload with Ctrl+Shift+R.
 
 Open it once and click something: browsers only allow sound after a click.
 
 ## How it is built
 
-    engine/   Rust crate (cdylib + rlib): synth voices, 31 styles, composer, medley, 12 noise/nature sounds, limiter
+    engine/   Rust crate (cdylib + rlib): synth voices, 33 styles, composer, medley, 12 noise/nature sounds, limiter
     web/      page: app.js (view, keys, saved state), audio.js (loads the engine), worklet.js (audio thread), ui/
     scripts/  wasm.mjs builds the engine for the browser
     test/     browser tests (puppeteer + Chromium) and a CPU test of the WebAssembly build

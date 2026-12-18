@@ -112,7 +112,7 @@ fn pause_and_resume() {
 #[test]
 fn medley_runs_through_all_styles() {
     let mut e = Engine::new(SR, 9);
-    e.set_medley(true, u32::MAX >> 1);
+    e.set_medley(true, u64::MAX >> 1);
     e.set_playing(true);
     e.request_style(0, 3, None);
     let mut worst_gap = 0.0f32;
@@ -237,11 +237,11 @@ fn cpu_budget() {
 
 #[test]
 fn meta_lists_every_style() {
-    assert_eq!(STYLES.len(), 31);
+    assert_eq!(STYLES.len(), 33);
     let mut ids: Vec<_> = STYLES.iter().map(|s| s.id).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 31, "style ids must be unique");
+    assert_eq!(ids.len(), 33, "style ids must be unique");
     for s in STYLES.iter() {
         assert!(s.bpm.0 < s.bpm.1 && !s.modes.is_empty() && !s.major.is_empty() && !s.minor.is_empty(), "{}", s.id);
         assert!(!s.name.contains("Strudel"));
@@ -458,7 +458,7 @@ fn a_handover_pass_stays_in_key_and_never_loses_drums_or_bass() {
 #[test]
 fn the_tempo_glides_in_small_steps() {
     let mut e = Engine::new(SR, 11);
-    e.set_medley(true, u32::MAX);
+    e.set_medley(true, u64::MAX);
     e.request_style(0, 5, None);
     e.set_playing(true);
     let (mut last_bar, mut last_bpm, mut worst, mut changes) = (u32::MAX, 0.0f32, 0.0f32, 0);

@@ -73,7 +73,15 @@ const persistSoon = () => {
 };
 window.addEventListener('pagehide', persist);
 
-const medleyMask = () => state.medleyGenres.reduce((m, id) => m | (1 << styleIndex(id)), 0) >>> 0;
+// 64 bits as two words (low, high): there are more than 32 styles
+const medleyMask = () => {
+  const w = [0, 0];
+  for (const id of state.medleyGenres) {
+    const i = styleIndex(id);
+    w[i >> 5] |= 1 << (i & 31);
+  }
+  return [w[0] >>> 0, w[1] >>> 0];
+};
 const mutedMask = () => [...muted].reduce((m, l) => m | (1 << LAYERS.indexOf(l)), 0);
 
 /** Everything the engine needs to know, sent once after it starts. */
@@ -88,7 +96,7 @@ function pushAll() {
   SOUNDS.forEach((s, i) => audio.set(PARAM.ambience + i, state.ambience[s.id] ?? 0));
   PAD_ROWS.forEach(([id], r) => [...state.pad[id]].forEach((c, i) => c !== '.' && audio.cmd(CMD.pad, r, i, c === 'x' ? 2 : 1)));
   audio.set(PARAM.padOn, state.padOn ? 1 : 0);
-  audio.cmd(CMD.medley, state.medley ? 1 : 0, medleyMask());
+  audio.cmd(CMD.medley, state.medley ? 1 : 0, ...medleyMask());
 }
 
 // ---------- transport ----------
@@ -146,7 +154,7 @@ function setMedleyGenres(list) {
   const set = new Set(list);
   if (!set.size) return;
   state.medleyGenres = ids.filter((x) => set.has(x));
-  audio.cmd(CMD.medley, state.medley ? 1 : 0, medleyMask());
+  audio.cmd(CMD.medley, state.medley ? 1 : 0, ...medleyMask());
 }
 function usePreset() {
   state.medleyCustom = false;
@@ -168,7 +176,7 @@ function toggleGroup(group) {
 function setMedley(on) {
   state.medley = on;
   if (on && !state.medleyCustom) setMedleyGenres(presetFor(state.genreId));
-  audio.cmd(CMD.medley, on ? 1 : 0, medleyMask());
+  audio.cmd(CMD.medley, on ? 1 : 0, ...medleyMask());
   persist();
   render();
 }
@@ -198,7 +206,7 @@ async function applyScene(scene) {
   if (scene.genreId && ids.includes(scene.genreId)) {
     state.genreId = scene.genreId;
     state.medley = false;
-    audio.cmd(CMD.medley, 0, medleyMask());
+    audio.cmd(CMD.medley, 0, ...medleyMask());
     audio.cmd(CMD.style, styleIndex(scene.genreId), randomSeed());
   }
   state.scene = scene.name;

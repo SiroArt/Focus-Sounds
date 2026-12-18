@@ -66,6 +66,14 @@ patch!(KAZOO { osc: Saw, a: 0.025, d: 0.2, s: 0.8, r: 0.07, lpf: 2200.0, vib: 0.
 patch!(CLARINET { osc: Square, a: 0.035, d: 0.2, s: 0.75, r: 0.08, lpf: 1300.0, hpf: 150.0, vib: 0.004, gain: 0.17, rev: 0.25 });
 patch!(BANJO_ROLL { osc: Pulse, pw: 0.18, a: 0.002, d: 0.11, s: 0.0, r: 0.04, lpf: 2100.0, hpf: 250.0, gain: 0.16, rev: 0.12, pan: 0.45 });
 patch!(PAH { osc: Square, a: 0.02, d: 0.14, s: 0.35, r: 0.07, lpf: 1000.0, gain: 0.12, rev: 0.2, pan: -0.3 });
+// storybook island, christmas and the platformer's brass
+patch!(OCARINA { osc: Sine, a: 0.04, d: 0.25, s: 0.85, r: 0.15, vib: 0.006, gain: 0.16, rev: 0.35, lpf: 2400.0 });
+patch!(UKE { osc: Tri, a: 0.002, d: 0.32, s: 0.0, r: 0.1, lpf: 3000.0, lpenv: 1.2, lpdec: 0.09, gain: 0.36, rev: 0.2 });
+patch!(PIZZ { osc: Tri, a: 0.003, d: 0.2, s: 0.0, r: 0.06, lpf: 900.0, lpenv: 1.0, lpdec: 0.07, gain: 0.55, rev: 0.1 });
+patch!(CHIMES { osc: Fm, a: 0.002, d: 1.6, s: 0.0, r: 0.5, fm: 0.7, fmr: 2.0, fmdec: 0.12, gain: 0.26, rev: 0.55, dly: 0.3, lpf: 3600.0 });
+patch!(HORN { osc: Saw, a: 0.09, d: 0.4, s: 0.8, r: 0.25, lpf: 900.0, lpenv: 0.8, lpdec: 0.3, vib: 0.003, gain: 0.2, rev: 0.4 });
+patch!(SQ_BRASS { osc: Pulse, pw: 0.4, a: 0.02, d: 0.18, s: 0.5, r: 0.06, lpf: 1900.0, lpenv: 1.2, lpdec: 0.1, gain: 0.15, rev: 0.06 });
+patch!(SQ_STAB { osc: Pulse, pw: 0.5, a: 0.004, d: 0.1, s: 0.0, r: 0.04, lpf: 2000.0, gain: 0.13, rev: 0.05, pan: -0.25 });
 
 // ---- percussion
 perc!(KICK_SOFT { f0: 46.0, drop: 2.4, pdec: 0.03, tdec: 0.3, tone: 1.0, noise: 0.1, ndec: 0.01, lp: 2500.0, gain: 0.54 });
@@ -98,6 +106,7 @@ perc!(CLAVE { f0: 2300.0, tone: 0.7, tdec: 0.045, gain: 0.4, pan: -0.15, rev: 0.
 perc!(COWBELL { f0: 560.0, ratio2: 1.5, sq: true, tone: 0.45, tdec: 0.2, gain: 0.3, rev: 0.1 });
 perc!(TAMB { noise: 0.3, ndec: 0.12, hp: 6500.0, lp: 12000.0, bursts: 2, f0: 6500.0, gain: 0.35, pan: 0.3 });
 perc!(FRAME_DRUM { f0: 95.0, drop: 0.6, pdec: 0.05, tdec: 0.32, tone: 0.9, noise: 0.15, ndec: 0.08, bp: 700.0, gain: 0.7, rev: 0.2 });
+perc!(SLEIGH { noise: 0.3, ndec: 0.2, hp: 5200.0, lp: 12000.0, bursts: 4, f0: 6500.0, gain: 0.3, pan: 0.3, rev: 0.12 });
 perc!(CHIP_HAT { noise: 0.28, ndec: 0.025, hp: 8000.0, gain: 0.4 });
 perc!(CHIP_OHAT { noise: 0.28, ndec: 0.12, hp: 8000.0, gain: 0.35 });
 perc!(CHIP_TOM { f0: 120.0, drop: 1.0, pdec: 0.06, tdec: 0.14, tone: 1.0, sq: true, gain: 0.3 });
@@ -122,3 +131,7 @@ pub static KIT_TOON: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT
 pub static KIT_FOLK: Kit = Kit { row: [&FRAME_DRUM, &SNARE_SOFT, &CLAP, &SHAKER, &OHAT, &RIM, &TOM, &TAMB, &RIDE, &CLAVE] };
 pub static KIT_CHIP: Kit = Kit { row: [&KICK_CHIP, &SNARE_CHIP, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &CHIP_TOM, &SHAKER, &RIDE, &COWBELL] };
 pub static KIT_POP: Kit = Kit { row: [&KICK_SOFT, &SNARE, &CLAP, &HAT, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };
+pub static KIT_STORY: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &RIM, &CONGA_LO, &SHAKER, &CONGA_HI, &CLAVE] };
+pub static KIT_XMAS: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &CLAVE, &TOM, &SLEIGH, &RIDE, &RIM] };
+// Jump & Run: chip-flavoured noise drums, but no square kick or tom (their fast pitch drop is the "pew")
+pub static KIT_HOP: Kit = Kit { row: [&KICK_SOFT, &SNARE_CHIP, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &TOM, &SHAKER, &RIDE, &COWBELL] };
