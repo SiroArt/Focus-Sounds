@@ -330,7 +330,7 @@ pub static STYLES: [Style; 33] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.3.5.3.1.3.5.3."], 0, 0.0), ..BASE
     },
     Style {
-        id: "neon-grid", name: "β Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
+        id: "neon-grid", name: "Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
         bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
@@ -339,7 +339,7 @@ pub static STYLES: [Style; 33] = [
         extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.5.3.2.1.2.", "1..3..5.3..2..1.", "1.3.5.3.2.3.1.5.", "1.2.1.3.2.5.3.2."], 0, 0.0), ..BASE
     },
     Style {
-        id: "grid-strings", name: "β Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",
+        id: "grid-strings", name: "Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",
         bpm: (90, 104), modes: &[MINOR, DORIAN], major: SLOW, minor: SLOWM, chord_size: 4, chord_center: 58, trim: 1.48, fill: false, kit: &KIT_RETRO,
         drums: &[["x.......x.......", NONE, "............x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-"], 12),
@@ -445,7 +445,7 @@ pub static STYLES: [Style; 33] = [
     },
     // ===== added later: kept at the end of the list so every older style keeps its number (seeds, saves)
     Style {
-        id: "storybook", name: "Storybook Island", group: 8, blurb: "Pizzicato bounce, bongos and an ocarina tune in a hand-drawn, sunny world.",
+        id: "storybook", name: "β Storybook Island", group: 8, blurb: "Pizzicato bounce, bongos and an ocarina tune in a hand-drawn, sunny world.",
         bpm: (104, 116), modes: &[MAJOR], major: STORY_MAJ, minor: TOON_MIN, chord_size: 3, steps: 12, fill: false, trim: 1.66, kit: &KIT_STORY,
         // one steady groove: kick on one and four-and, soft bongo hops, shaker triplets; variants only change the bongo
         drums: &[
@@ -459,7 +459,7 @@ pub static STYLES: [Style; 33] = [
         leads: &[(&OCARINA, 0), (&WHISTLE, 0)], ..BASE
     },
     Style {
-        id: "christmas", name: "Christmas Eve", group: 4, blurb: "Sleigh bells, music box and a warm choir: a quiet winter evening.",
+        id: "christmas", name: "β Christmas Eve", group: 4, blurb: "Sleigh bells, music box and a warm choir: a quiet winter evening.",
         bpm: (84, 100), modes: &[MAJOR, LYDIAN], major: XMAS_MAJ, minor: SOFT_MIN, chord_size: 4, swing: 0.08, fill: false, trim: 1.44, kit: &KIT_XMAS,
         drums: &[
             ["x.......x.......", NONE, NONE, NONE, NONE, "....x.......x...", NONE, "x.o.x.o.x.o.x.o.", NONE, NONE],
