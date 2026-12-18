@@ -102,3 +102,7 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   own kit without the square kick/tom (their fast pitch drop sounded like "pew pew"), soft pulse-brass leads handed round,
   octave-hopping bass, dull offbeat stabs, soft low pluck. Neon Grid and Grid Strings are out of beta. More than 32 styles:
   the medley mask is 64 bits (`fs_cmd` 4: low word in b, high word in c). New styles sit at the end of `STYLES`.
+- 2.4.1: Lo-Fi's melody was inaudible (13 dB under the mix, 22%: a plain triangle pluck under keys, sub and drums). It has its
+  own `LOFI_PLUCK` (FM body, longer ring, a bit lower register); melody now 53% of the mix, still dark (15% above 2 kHz).
+  Lo-Fi's `trim` stays 1.45 on purpose: the engine starts its levelling from style 0's trim, so changing it shifts every
+  style's golden hash. Golden changed only in the lofi seed lines and the medley.

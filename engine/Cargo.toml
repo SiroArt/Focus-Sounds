@@ -1,6 +1,6 @@
 [package]
 name = "focus-engine"
-version = "2.4.0"
+version = "2.4.1"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Focus Sounds audio engine: synthesis, composition and ambience, compiled to WebAssembly"
