@@ -446,7 +446,7 @@ pub static STYLES: [Style; 33] = [
     // ===== added later: kept at the end of the list so every older style keeps its number (seeds, saves)
     Style {
         id: "storybook", name: "β Storybook Island", group: 8, blurb: "Pizzicato bounce, bongos and an ocarina tune in a hand-drawn, sunny world.",
-        bpm: (104, 116), modes: &[MAJOR], major: STORY_MAJ, minor: TOON_MIN, chord_size: 3, steps: 12, fill: false, trim: 1.66, kit: &KIT_STORY,
+        bpm: (104, 116), modes: &[MAJOR], major: STORY_MAJ, minor: TOON_MIN, chord_size: 3, steps: 12, fill: false, trim: 1.73, kit: &KIT_STORY,
         // one steady groove: kick on one and four-and, soft bongo hops, shaker triplets; variants only change the bongo
         drums: &[
             ["x.....x..x..", NONE, NONE, NONE, NONE, "...x.....x..", NONE, "x.ox.ox.ox.o", "..x..x..x.x.", NONE],
@@ -456,7 +456,7 @@ pub static STYLES: [Style; 33] = [
         chords: Hits::Pat(&UKE, &["...x.....x..", "...x.....x.x"], 0, 0.02),
         melody: Mel { kind: MelKind::Motif, patch: &OCARINA, rhythms: R_STORY, lo: 67, hi: 81, rest: 0.25, hold: 0.85 },
         extra: Hits::Pat(&MARIMBA, &["1.....3.....", "1.....5.....", "3.....1....."], 0, 0.0),
-        leads: &[(&OCARINA, 0), (&WHISTLE, 0)], ..BASE
+        leads: &[(&OCARINA, 0), (&OCARINA, -12)], ..BASE
     },
     Style {
         id: "christmas", name: "β Christmas Eve", group: 4, blurb: "Sleigh bells, music box and a warm choir: a quiet winter evening.",

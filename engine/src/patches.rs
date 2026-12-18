@@ -67,7 +67,7 @@ patch!(CLARINET { osc: Square, a: 0.035, d: 0.2, s: 0.75, r: 0.08, lpf: 1300.0, 
 patch!(BANJO_ROLL { osc: Pulse, pw: 0.18, a: 0.002, d: 0.11, s: 0.0, r: 0.04, lpf: 2100.0, hpf: 250.0, gain: 0.16, rev: 0.12, pan: 0.45 });
 patch!(PAH { osc: Square, a: 0.02, d: 0.14, s: 0.35, r: 0.07, lpf: 1000.0, gain: 0.12, rev: 0.2, pan: -0.3 });
 // storybook island, christmas and the platformer's brass
-patch!(OCARINA { osc: Sine, a: 0.04, d: 0.25, s: 0.85, r: 0.15, vib: 0.006, gain: 0.34, rev: 0.35, lpf: 2400.0 });
+patch!(OCARINA { osc: Sine, a: 0.04, d: 0.25, s: 0.85, r: 0.15, vib: 0.006, gain: 0.16, rev: 0.35, lpf: 2400.0 });
 patch!(UKE { osc: Tri, a: 0.002, d: 0.32, s: 0.0, r: 0.1, lpf: 3000.0, lpenv: 1.2, lpdec: 0.09, gain: 0.36, rev: 0.2 });
 patch!(PIZZ { osc: Tri, a: 0.003, d: 0.2, s: 0.0, r: 0.06, lpf: 900.0, lpenv: 1.0, lpdec: 0.07, gain: 0.55, rev: 0.1 });
 patch!(CHIMES { osc: Fm, a: 0.002, d: 1.6, s: 0.0, r: 0.5, fm: 0.7, fmr: 2.0, fmdec: 0.12, gain: 0.26, rev: 0.55, dly: 0.3, lpf: 3600.0 });
