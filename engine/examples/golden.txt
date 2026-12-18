@@ -29,7 +29,7 @@ style adventure      9ec7b9b8dd3e2d67
 style village        b34911b138c8c9e8
 style platformer     5a2f7a4d0ac22e01
 style kart           5b8f81c210a91c29
-style storybook      d8c34bd88ae516de
+style storybook      bdd4082ade8de576
 style christmas      7f7eceda6325af6d
 seed1 lofi           98f6d984a9b5efa6
 seed1 salsa          9a66854d18adeba4
