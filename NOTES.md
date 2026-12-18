@@ -96,3 +96,9 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   (six leads now, so the order of leads differs for every seed). Internal: the layer mix is one table (`LAYER_MIX`), `render` lost two
   helpers, and `web/app.js` is split into panel modules under `web/ui/` (topbar, rail, help, playback, styles, sounds, pad, saved).
   Refactor guards: `engine/examples/golden.rs` + `golden.txt` (bit-exact engine output) and `test/domdump.mjs` (page DOM). See `REFACTOR.md`.
+- 2.4.0: three style changes, all unheard by ear. New **Storybook Island** (game, beta; one steady 12-step groove, pizzicato
+  bass, bongos, ukulele strum, ocarina tune an octave apart on alternate passes, sparse marimba; major only) and **Christmas Eve**
+  (pop, beta; sleigh bells, harp arpeggios, choir pad, music-box / chimes / horn tune, carol-like chords). **Jump & Run** reworked:
+  own kit without the square kick/tom (their fast pitch drop sounded like "pew pew"), soft pulse-brass leads handed round,
+  octave-hopping bass, dull offbeat stabs, soft low pluck. Neon Grid and Grid Strings are out of beta. More than 32 styles:
+  the medley mask is 64 bits (`fs_cmd` 4: low word in b, high word in c). New styles sit at the end of `STYLES`.
