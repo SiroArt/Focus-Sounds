@@ -122,12 +122,10 @@ Open the `Style` struct in `styles.rs` (`..BASE` fills what you leave out).
    `engine/tests/engine.rs::meta_lists_every_style`. Grep for the old number; do not trust this list.
 3. **Golden:** `engine/examples/golden.rs` also picks some styles by index (`[0, 9, 17, 21]`), and every new style
    adds its own line. Appending keeps the old lines identical; regenerate in its own commit (4.7).
-4. **Medley mask width.** The set of styles in the medley is a bitmask, and it is **32 bits on `main`**: `Engine::mask`
-   (`u32`, default `u32::MAX >> 1`, which only covers style indices 0-30), `fs_cmd` command 4 in `api.rs` (one word),
-   `medleyMask()` in `web/app.js` and its call sites, and the `set_medley` calls in `engine/examples/golden.rs` and
-   `engine/tests/engine.rs`. So the 32nd style needs a changed default, and a 33rd needs a wider mask. Widening
-   it touches all of those at once (a branch may already have done so: `git grep -n "set_medley\|medleyMask"` and read
-   the types before you assume a width).
+4. **Medley mask width.** The set of styles in the medley is a **64-bit** bitmask (since 2.4.0): `Engine::mask` (`u64`),
+   `fs_cmd` command 4 in `api.rs` (low word in `b`, high word in `c`), `medleyMask()` in `web/app.js` (returns two
+   words). Room for 63 styles; the 64th needs the default (`u64::MAX >> 1`) changed, a 65th needs a third word.
+   `engine/examples/golden.rs` masks to the first 31 styles on purpose, so old golden lines stay comparable.
 5. Check the page: the search box, the groups and the medley presets use the meta JSON, so they pick the new style
    up. If you add a group, update `GROUPS` and look at `presetFor` in `web/app.js` (it ranks groups by neighbour).
 6. Add a line to `NOTES.md` and bump the version as described in `REFACTOR.md` ("Release") when it ships.
