@@ -72,8 +72,8 @@ patch!(UKE { osc: Tri, a: 0.002, d: 0.32, s: 0.0, r: 0.1, lpf: 3000.0, lpenv: 1.
 patch!(PIZZ { osc: Tri, a: 0.003, d: 0.2, s: 0.0, r: 0.06, lpf: 900.0, lpenv: 1.0, lpdec: 0.07, gain: 0.55, rev: 0.1 });
 patch!(CHIMES { osc: Fm, a: 0.002, d: 1.6, s: 0.0, r: 0.5, fm: 0.7, fmr: 2.0, fmdec: 0.12, gain: 0.26, rev: 0.55, dly: 0.3, lpf: 3600.0 });
 patch!(HORN { osc: Saw, a: 0.09, d: 0.4, s: 0.8, r: 0.25, lpf: 900.0, lpenv: 0.8, lpdec: 0.3, vib: 0.003, gain: 0.2, rev: 0.4 });
-patch!(SQ_BRASS { osc: Pulse, pw: 0.4, a: 0.012, d: 0.18, s: 0.5, r: 0.05, lpf: 2600.0, lpenv: 1.2, lpdec: 0.1, gain: 0.15, rev: 0.06 });
-patch!(SQ_STAB { osc: Pulse, pw: 0.25, a: 0.002, d: 0.09, s: 0.0, r: 0.03, lpf: 3600.0, gain: 0.14, rev: 0.05, pan: -0.25 });
+patch!(SQ_BRASS { osc: Pulse, pw: 0.4, a: 0.02, d: 0.18, s: 0.5, r: 0.06, lpf: 1900.0, lpenv: 1.2, lpdec: 0.1, gain: 0.15, rev: 0.06 });
+patch!(SQ_STAB { osc: Pulse, pw: 0.5, a: 0.004, d: 0.1, s: 0.0, r: 0.04, lpf: 2000.0, gain: 0.13, rev: 0.05, pan: -0.25 });
 
 // ---- percussion
 perc!(KICK_SOFT { f0: 46.0, drop: 2.4, pdec: 0.03, tdec: 0.3, tone: 1.0, noise: 0.1, ndec: 0.01, lp: 2500.0, gain: 0.54 });
