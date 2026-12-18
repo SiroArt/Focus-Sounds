@@ -37,6 +37,8 @@ Open it once and click something: browsers only allow sound after a click.
     test/     browser tests (puppeteer + Chromium) and a CPU test of the WebAssembly build
     engine/tests/engine.rs   offline engine tests
 
+Agents (and people) adding styles, instruments or sounds: read [`AGENTS.md`](AGENTS.md) first.
+
 The engine has no dependencies and no wasm-bindgen: a dozen plain C-ABI functions (`engine/src/api.rs`). The page
 asks the engine for its list of styles and sounds, so nothing is listed twice. Everything is deterministic: one
 seed gives one piece. The same code renders WAV files natively for tests and listening.
