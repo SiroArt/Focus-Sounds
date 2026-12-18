@@ -24,6 +24,7 @@ patch!(CLAV { osc: Pulse, pw: 0.2, a: 0.002, d: 0.14, s: 0.0, r: 0.05, lpf: 3200
 // ---- plucks and mallets
 patch!(PLUCK { osc: Saw, a: 0.003, d: 0.45, s: 0.0, r: 0.15, lpf: 2300.0, q: 0.8, lpenv: 2.0, lpdec: 0.13, gain: 0.26, rev: 0.25, dly: 0.12 });
 patch!(PLUCK_SOFT { osc: Tri, a: 0.004, d: 0.6, s: 0.0, r: 0.2, lpf: 2800.0, lpenv: 1.0, lpdec: 0.15, gain: 0.34, rev: 0.3 });
+patch!(LOFI_PLUCK { osc: Fm, a: 0.004, d: 1.0, s: 0.0, r: 0.3, fm: 0.8, fmr: 2.0, fmdec: 0.12, gain: 0.5, rev: 0.3, lpf: 2600.0, dly: 0.14 });
 patch!(BELL { osc: Fm, a: 0.002, d: 1.9, s: 0.0, r: 0.6, fm: 2.4, fmr: 3.5, fmdec: 0.5, gain: 0.2, rev: 0.5, dly: 0.2 });
 patch!(GLASS { osc: Fm, a: 0.002, d: 0.9, s: 0.0, r: 0.4, fm: 1.4, fmr: 2.0, fmdec: 0.3, gain: 0.2, rev: 0.4, dly: 0.2 });
 patch!(HARP { osc: Fm, a: 0.002, d: 1.3, s: 0.0, r: 0.4, fm: 0.9, fmr: 1.0, fmdec: 0.14, gain: 0.3, rev: 0.4 });

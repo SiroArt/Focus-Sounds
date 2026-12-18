@@ -152,7 +152,7 @@ pub static STYLES: [Style; 33] = [
         ],
         bass: Bass::Pat(&SUB, &["1--..-5-1--...8.", "1-----..1-5-....", "1--.1-.51-----.."], 0),
         chords: Hits::Pat(&EP, &["x--------.o.....", "x-----o.......x-", "x.....--o...x---"], 0, 0.04),
-        melody: Mel { kind: MelKind::Motif, patch: &PLUCK_SOFT, rhythms: R_EASY, lo: 66, hi: 84, rest: 0.25, hold: 0.9 },
+        melody: Mel { kind: MelKind::Motif, patch: &LOFI_PLUCK, rhythms: R_EASY, lo: 64, hi: 81, rest: 0.25, hold: 1.0 },
         extra: Hits::None, ..BASE
     },
     Style {
