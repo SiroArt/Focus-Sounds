@@ -422,11 +422,11 @@ pub static STYLES: [Style; 33] = [
     },
     Style {
         id: "platformer", name: "Jump & Run", group: 8, blurb: "Hopping octave bass, offbeat pulse stabs and a hook handed from lead to lead, level by level.",
-        bpm: (108, 124), modes: &[MAJOR, MIXO, LYDIAN], major: HOP_MAJ, minor: MIN, chord_size: 3, swing: 0.14, fill: false, trim: 2.26, kit: &KIT_CHIP,
+        bpm: (108, 124), modes: &[MAJOR, MIXO, LYDIAN], major: HOP_MAJ, minor: MIN, chord_size: 3, swing: 0.14, fill: false, trim: 1.79, kit: &KIT_HOP,
         drums: &[
             ["x.....x.x.....x.", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE],
             ["x...x...x..x....", "....x.......x..x", NONE, "x.xxx.xxx.xxx.xx", "..............x.", NONE, NONE, NONE, NONE, NONE],
-            ["x..x....x.x.x...", "....x.......x...", NONE, "xxxxxxxxxxxxxxxx", NONE, NONE, "..............xx", NONE, NONE, NONE],
+            ["x..x....x.x.x...", "....x.......x...", NONE, "xxxxxxxxxxxxxxxx", NONE, NONE, NONE, NONE, NONE, NONE],
         ],
         bass: Bass::Pat(&TRI_BASS, &["1.8.1.8.5.8.5.8.", "1.1.8.1.5.5.8.5.", "1..81..85..8.8.5"], 0),
         chords: Hits::Pat(&SQ_STAB, &["..x...x...x...x.", "..x..x..x..x..x.", "...x.o.x...x.o.x"], 0, 0.0),

@@ -133,3 +133,5 @@ pub static KIT_CHIP: Kit = Kit { row: [&KICK_CHIP, &SNARE_CHIP, &CLAP, &CHIP_HAT
 pub static KIT_POP: Kit = Kit { row: [&KICK_SOFT, &SNARE, &CLAP, &HAT, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };
 pub static KIT_STORY: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &RIM, &CONGA_LO, &SHAKER, &CONGA_HI, &CLAVE] };
 pub static KIT_XMAS: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &CLAVE, &TOM, &SLEIGH, &RIDE, &RIM] };
+// Jump & Run: chip-flavoured noise drums, but no square kick or tom (their fast pitch drop is the "pew")
+pub static KIT_HOP: Kit = Kit { row: [&KICK_SOFT, &SNARE_CHIP, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &TOM, &SHAKER, &RIDE, &COWBELL] };

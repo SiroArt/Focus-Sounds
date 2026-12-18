@@ -27,7 +27,7 @@ style chip8          c65918d4291289a2
 style bit16          6d2b3bd2a9064b1c
 style adventure      9ec7b9b8dd3e2d67
 style village        b34911b138c8c9e8
-style platformer     832773fc29597673
+style platformer     5a2f7a4d0ac22e01
 style kart           5b8f81c210a91c29
 style storybook      d8c34bd88ae516de
 style christmas      7f7eceda6325af6d
