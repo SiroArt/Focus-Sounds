@@ -48,6 +48,11 @@ patch!(BRASS { osc: Saw, a: 0.05, d: 0.3, s: 0.8, r: 0.15, lpf: 1300.0, lpenv: 1
 patch!(FM_LEAD { osc: Fm, a: 0.01, d: 0.4, s: 0.6, r: 0.2, fm: 1.2, fmr: 2.0, fmdec: 0.5, vib: 0.004, gain: 0.26, rev: 0.4, dly: 0.2, lpf: 5000.0 });
 patch!(VOICE_OOH { osc: Super, det: 6.0, a: 0.12, d: 0.4, s: 0.8, r: 0.3, lpf: 1400.0, q: 1.2, vib: 0.005, gain: 0.16, rev: 0.5 });
 // ---- basses
+// ---- tuned in the Focus Sounds Lab (Lo-Fi and 8-Bit only; the shared patches above stay as they were)
+patch!(LOFI_SUB { osc: Sine, a: 0.01, d: 0.3, s: 1.0, r: 0.12, gain: 0.8, rev: 0.0 });
+patch!(LOFI_EP { osc: Fm, a: 0.004, d: 1.4, s: 0.1, r: 0.5, fm: 2.0, fmr: 1.0, fmdec: 0.28, gain: 0.06, rev: 0.92, lpf: 4200.0, lpenv: 0.03, lpdec: 0.21, hpf: 295.0, vib: 0.009 });
+patch!(CHIP_ARP { osc: Pulse, pw: 0.5, a: 0.002, d: 0.12, s: 0.37, r: 0.04, lpf: 5130.0, gain: 0.13, rev: 0.05 });
+patch!(CHIP_LEAD { osc: Pulse, pw: 0.25, a: 0.004, d: 0.2, s: 0.55, r: 0.06, lpf: 4800.0, gain: 0.16, rev: 0.52 });
 patch!(SUB { osc: Sine, a: 0.01, d: 0.3, s: 0.95, r: 0.12, gain: 0.5, rev: 0.0 });
 patch!(SUB_PLUCK { osc: Sine, a: 0.006, d: 0.5, s: 0.5, r: 0.12, gain: 0.4, pen: 5.0, pdec: 0.02 });
 patch!(TRI_BASS { osc: Tri, a: 0.004, d: 0.2, s: 0.95, r: 0.04, gain: 0.5, rev: 0.0 });

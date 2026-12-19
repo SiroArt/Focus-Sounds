@@ -1,4 +1,4 @@
-style lofi           1dbfbb9f7b345d87
+style lofi           580e6ac83097ead7
 style ambient        fa14808b86a8162f
 style baroque        be57230d1f00c761
 style classical      a5df9731672f6996
@@ -23,7 +23,7 @@ style grid-strings   8e4d17434938dff3
 style post-rock      4dc9d0df5e070a6a
 style indie-rock     cf540aeb0f3ddc55
 style collectathon   c125f0e1689689d1
-style chip8          c65918d4291289a2
+style chip8          8cca139945959657
 style bit16          6d2b3bd2a9064b1c
 style adventure      9ec7b9b8dd3e2d67
 style village        b34911b138c8c9e8
@@ -31,11 +31,11 @@ style platformer     5a2f7a4d0ac22e01
 style kart           5b8f81c210a91c29
 style storybook      bdd4082ade8de576
 style christmas      7f7eceda6325af6d
-seed1 lofi           937f5185923cea5e
+seed1 lofi           98ef9b747eff0231
 seed1 salsa          9a66854d18adeba4
 seed1 dnb            68460f3c48544d38
 seed1 grid-strings   d8a761c789c69d51
-seed2 lofi           79d583765f9b811e
+seed2 lofi           cc580d9b3a867af0
 seed2 salsa          83cd0907dfb36bbf
 seed2 dnb            db605f6d2dccbeb6
 seed2 grid-strings   245836998b2c9c5d
@@ -51,5 +51,5 @@ ambience  8 2f43d16cd02c7a67
 ambience  9 7537357b1744f1e0
 ambience 10 c5fe788a79aef329
 ambience 11 43f8b2c064721622
-medley ded01cb8a830f917
+medley e79eb297762f79e3
 pad+sliders d17e2f7b688b865a

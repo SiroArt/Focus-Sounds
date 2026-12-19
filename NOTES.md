@@ -106,3 +106,6 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   own `LOFI_PLUCK` (FM body, longer ring, a bit lower register); melody now 53% of the mix, still dark (15% above 2 kHz).
   Lo-Fi's `trim` stays 1.45 on purpose: the engine starts its levelling from style 0's trim, so changing it shifts every
   style's golden hash. Golden changed only in the lofi seed lines and the medley.
+- 2.4.2: Instrument tunings made by ear in the Focus Sounds Lab, baked in as own patches (the shared ones are untouched):
+  Lo-Fi gets `LOFI_SUB` and `LOFI_EP`, 8-Bit gets `CHIP_ARP` and `CHIP_LEAD`. Golden changed only in the lofi and chip8 lines
+  and the medley. The Lab itself is a separate project and is not part of this repo.

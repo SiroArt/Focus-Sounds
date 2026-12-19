@@ -150,8 +150,8 @@ pub static STYLES: [Style; 33] = [
             ["x......o..x.....", "....x.......x...", NONE, "x.o.x.o.x.o.x.oo", "......x.......x.", NONE, NONE, NONE, NONE, NONE],
             ["x.o.....x.o..o..", "....x..o....x...", NONE, "xxoxxxoxxxoxxxox", NONE, "..........o.....", NONE, NONE, NONE, NONE],
         ],
-        bass: Bass::Pat(&SUB, &["1--..-5-1--...8.", "1-----..1-5-....", "1--.1-.51-----.."], 0),
-        chords: Hits::Pat(&EP, &["x--------.o.....", "x-----o.......x-", "x.....--o...x---"], 0, 0.04),
+        bass: Bass::Pat(&LOFI_SUB, &["1--..-5-1--...8.", "1-----..1-5-....", "1--.1-.51-----.."], 0),
+        chords: Hits::Pat(&LOFI_EP, &["x--------.o.....", "x-----o.......x-", "x.....--o...x---"], 0, 0.04),
         melody: Mel { kind: MelKind::Motif, patch: &LOFI_PLUCK, rhythms: R_EASY, lo: 64, hi: 81, rest: 0.25, hold: 1.0 },
         extra: Hits::None, ..BASE
     },
@@ -389,8 +389,8 @@ pub static STYLES: [Style; 33] = [
         bpm: (100, 120), modes: &[MAJOR, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.54, kit: &KIT_CHIP,
         drums: &[["x.......x.x.....", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE], ["x...x...x...x...", "....x.......x..x", NONE, "xxxxxxxxxxxxxxxx", "......x.....x...", NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&TRI_BASS, &["1.1.5.5.1.1.8.5.", "1.1.1.1.5.5.5.5."], 12),
-        chords: Hits::Pat(&SQ_ARP, &["1231231231231231", "1.2.3.2.1.2.3.2."], 0, 0.0),
-        melody: Mel { kind: MelKind::Motif, patch: &SQ_LEAD, rhythms: R_CHIP, lo: 69, hi: 91, rest: 0.2, hold: 0.7 },
+        chords: Hits::Pat(&CHIP_ARP, &["1231231231231231", "1.2.3.2.1.2.3.2."], 0, 0.0),
+        melody: Mel { kind: MelKind::Motif, patch: &CHIP_LEAD, rhythms: R_CHIP, lo: 69, hi: 91, rest: 0.2, hold: 0.7 },
         extra: Hits::None, ..BASE
     },
     Style {
