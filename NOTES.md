@@ -109,3 +109,8 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
 - 2.4.2: Instrument tunings made by ear in the Focus Sounds Lab, baked in as own patches (the shared ones are untouched):
   Lo-Fi gets `LOFI_SUB` and `LOFI_EP`, 8-Bit gets `CHIP_ARP` and `CHIP_LEAD`. Golden changed only in the lofi and chip8 lines
   and the medley. The Lab itself is a separate project and is not part of this repo.
+- 2.4.3: more Lab tunings baked in as own patches (values copied from the Lab's saves, golden hashes checked identical to the Lab
+  branch): Lo-Fi (`LOFI_SUB`, `LOFI_EP` re-baked from the originals with all 30 values, `LOFI_PLUCK` retuned: slower attack,
+  melody now 33% of the mix), 8-Bit (`CHIP_ARP`, `CHIP_LEAD`, and its own drums `CHIP8_KICK`, `CHIP8_SNARE` in `KIT_CHIP8`;
+  `KIT_CHIP` is no longer used), 16-Bit (`BIT16_BASS`, `BIT16_KEYS`), Kart (`KART_BASS`, `KART_CLAV`, `KART_BRASS`). Trims were left as the Lab
+  had them. Golden changed only in these four styles, two lofi seed lines and the medley.
