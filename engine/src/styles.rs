@@ -386,7 +386,7 @@ pub static STYLES: [Style; 33] = [
     },
     Style {
         id: "chip8", name: "8-Bit Console", group: 8, blurb: "Soft pulse leads, triangle bass, noise drums and quick arpeggios.",
-        bpm: (100, 120), modes: &[MAJOR, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.54, kit: &KIT_CHIP,
+        bpm: (100, 120), modes: &[MAJOR, MINOR, DORIAN], major: MAJ, minor: MIN, chord_size: 3, trim: 2.54, kit: &KIT_CHIP8,
         drums: &[["x.......x.x.....", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE], ["x...x...x...x...", "....x.......x..x", NONE, "xxxxxxxxxxxxxxxx", "......x.....x...", NONE, NONE, NONE, NONE, NONE]],
         bass: Bass::Pat(&TRI_BASS, &["1.1.5.5.1.1.8.5.", "1.1.1.1.5.5.5.5."], 12),
         chords: Hits::Pat(&CHIP_ARP, &["1231231231231231", "1.2.3.2.1.2.3.2."], 0, 0.0),
@@ -397,8 +397,8 @@ pub static STYLES: [Style; 33] = [
         id: "bit16", name: "16-Bit Era", group: 8, blurb: "Warm FM keys, slapped bass and a roomy console sheen.",
         bpm: (92, 112), modes: &[DORIAN, MAJOR, MINOR], major: MAJ, minor: MIN, chord_size: 4, trim: 1.25, kit: &KIT_POP,
         drums: &[["x..x..x...x..x..", "....x.......x...", NONE, "x.x.x.x.x.x.x.x.", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SLAP, &["1..1..5.1..1.8..", "1.1...1.5..1.1.."], 0),
-        chords: Hits::Pat(&EP_BRIGHT, &["x..x..x...x..x..", "o.x...o.x...o.x."], 0, 0.02),
+        bass: Bass::Pat(&BIT16_BASS, &["1..1..5.1..1.8..", "1.1...1.5..1.1.."], 0),
+        chords: Hits::Pat(&BIT16_KEYS, &["x..x..x...x..x..", "o.x...o.x...o.x."], 0, 0.02),
         melody: Mel { kind: MelKind::Motif, patch: &FM_LEAD, rhythms: R_HOOK, lo: 67, hi: 90, rest: 0.2, hold: 0.8 },
         extra: Hits::Pat(&PAD_STRINGS, &["x---------------"], 0, 0.0), ..BASE
     },
@@ -438,9 +438,9 @@ pub static STYLES: [Style; 33] = [
         id: "kart", name: "Kart Racing", group: 8, blurb: "Upbeat racing funk with slapped bass and bright brass.",
         bpm: (112, 128), modes: &[MIXO, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 4, trim: 1.53, kit: &KIT_POP, swing: 0.06,
         drums: &[["x..x..x...x..x..", "....x.......x...", "....x.......x...", "x.xxx.xxx.xxx.xx", "..x.......x.....", NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&BASS_SLAP, &["1..1.1..5..1.8.1", "1.1.8.1.5.1.8.5."], 12),
-        chords: Hits::Pat(&CLAV, &["x..x..x...x..x..", "o.xo.xo.o.xo.x.."], 0, 0.0),
-        melody: Mel { kind: MelKind::Motif, patch: &BRASS, rhythms: R_HOOK, lo: 66, hi: 88, rest: 0.25, hold: 0.8 },
+        bass: Bass::Pat(&KART_BASS, &["1..1.1..5..1.8.1", "1.1.8.1.5.1.8.5."], 12),
+        chords: Hits::Pat(&KART_CLAV, &["x..x..x...x..x..", "o.xo.xo.o.xo.x.."], 0, 0.0),
+        melody: Mel { kind: MelKind::Motif, patch: &KART_BRASS, rhythms: R_HOOK, lo: 66, hi: 88, rest: 0.25, hold: 0.8 },
         extra: Hits::Pat(&STAB, &["........x......."], 0, 0.0), ..BASE
     },
     // ===== added later: kept at the end of the list so every older style keeps its number (seeds, saves)

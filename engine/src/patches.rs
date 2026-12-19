@@ -24,7 +24,7 @@ patch!(CLAV { osc: Pulse, pw: 0.2, a: 0.002, d: 0.14, s: 0.0, r: 0.05, lpf: 3200
 // ---- plucks and mallets
 patch!(PLUCK { osc: Saw, a: 0.003, d: 0.45, s: 0.0, r: 0.15, lpf: 2300.0, q: 0.8, lpenv: 2.0, lpdec: 0.13, gain: 0.26, rev: 0.25, dly: 0.12 });
 patch!(PLUCK_SOFT { osc: Tri, a: 0.004, d: 0.6, s: 0.0, r: 0.2, lpf: 2800.0, lpenv: 1.0, lpdec: 0.15, gain: 0.34, rev: 0.3 });
-patch!(LOFI_PLUCK { osc: Fm, a: 0.004, d: 1.0, s: 0.0, r: 0.3, fm: 0.8, fmr: 2.0, fmdec: 0.12, gain: 0.5, rev: 0.3, lpf: 2600.0, dly: 0.14 });
+patch!(LOFI_PLUCK { osc: Fm, a: 0.104, d: 1.38, s: 0.0, r: 0.3, fm: 0.39, fmr: 1.98, fmdec: 0.12, gain: 0.34, rev: 0.56, lpf: 2600.0, dly: 0.28, hpf: 5.0, det: 13.9 });
 patch!(BELL { osc: Fm, a: 0.002, d: 1.9, s: 0.0, r: 0.6, fm: 2.4, fmr: 3.5, fmdec: 0.5, gain: 0.2, rev: 0.5, dly: 0.2 });
 patch!(GLASS { osc: Fm, a: 0.002, d: 0.9, s: 0.0, r: 0.4, fm: 1.4, fmr: 2.0, fmdec: 0.3, gain: 0.2, rev: 0.4, dly: 0.2 });
 patch!(HARP { osc: Fm, a: 0.002, d: 1.3, s: 0.0, r: 0.4, fm: 0.9, fmr: 1.0, fmdec: 0.14, gain: 0.3, rev: 0.4 });
@@ -49,10 +49,15 @@ patch!(FM_LEAD { osc: Fm, a: 0.01, d: 0.4, s: 0.6, r: 0.2, fm: 1.2, fmr: 2.0, fm
 patch!(VOICE_OOH { osc: Super, det: 6.0, a: 0.12, d: 0.4, s: 0.8, r: 0.3, lpf: 1400.0, q: 1.2, vib: 0.005, gain: 0.16, rev: 0.5 });
 // ---- basses
 // ---- tuned in the Focus Sounds Lab (Lo-Fi and 8-Bit only; the shared patches above stay as they were)
-patch!(LOFI_SUB { osc: Sine, a: 0.01, d: 0.3, s: 1.0, r: 0.12, gain: 0.8, rev: 0.0 });
-patch!(LOFI_EP { osc: Fm, a: 0.004, d: 1.4, s: 0.1, r: 0.5, fm: 2.0, fmr: 1.0, fmdec: 0.28, gain: 0.06, rev: 0.92, lpf: 4200.0, lpenv: 0.03, lpdec: 0.21, hpf: 295.0, vib: 0.009 });
+patch!(LOFI_SUB { osc: Sine, a: 0.01, d: 1.56, s: 0.95, r: 0.45, gain: 0.8, rev: 0.0, pw: 0.48, vib: 0.01, dly: 0.14, fm: 2.3 });
+patch!(LOFI_EP { osc: Fm, a: 0.038, d: 0.55, s: 0.06, r: 0.82, fm: 2.0, fmr: 1.0, fmdec: 0.31, gain: 0.045, rev: 0.92, lpf: 6090.0, lpenv: 0.92, lpdec: 0.2, hpf: 915.0, vib: 0.0155, q: 2.42 });
 patch!(CHIP_ARP { osc: Pulse, pw: 0.5, a: 0.002, d: 0.12, s: 0.37, r: 0.04, lpf: 5130.0, gain: 0.13, rev: 0.05 });
 patch!(CHIP_LEAD { osc: Pulse, pw: 0.25, a: 0.004, d: 0.2, s: 0.55, r: 0.06, lpf: 4800.0, gain: 0.16, rev: 0.52 });
+patch!(BIT16_BASS { osc: Saw, a: 0.003, d: 0.25, s: 0.2, r: 0.06, lpf: 360.0, q: 1.58, lpenv: 2.82, lpdec: 0.09, gain: 0.34, rev: 0.02, fm: 0.11, hpf: 55.0 });
+patch!(BIT16_KEYS { osc: Fm, a: 0.02, d: 1.1, s: 0.15, r: 0.7, fm: 0.8, fmr: 3.0, fmdec: 0.22, gain: 0.15, rev: 0.3, lpf: 3800.0, det: 12.0 });
+patch!(KART_BASS { osc: Saw, a: 0.003, d: 0.25, s: 0.2, r: 0.06, lpf: 800.0, q: 1.12, lpenv: 0.45, lpdec: 0.08, gain: 0.5, rev: 0.11, dly: 0.1 });
+patch!(KART_CLAV { osc: Pulse, pw: 0.2, a: 0.026, d: 0.14, s: 0.0, r: 0.29, lpf: 2120.0, lpenv: 1.8, lpdec: 0.11, gain: 0.16, rev: 0.1, q: 0.54, hpf: 540.0 });
+patch!(KART_BRASS { osc: Saw, a: 0.05, d: 0.3, s: 0.88, r: 0.15, lpf: 1300.0, lpenv: 1.8, lpdec: 0.18, gain: 0.15, rev: 0.3, vib: 0.005 });
 patch!(SUB { osc: Sine, a: 0.01, d: 0.3, s: 0.95, r: 0.12, gain: 0.5, rev: 0.0 });
 patch!(SUB_PLUCK { osc: Sine, a: 0.006, d: 0.5, s: 0.5, r: 0.12, gain: 0.4, pen: 5.0, pdec: 0.02 });
 patch!(TRI_BASS { osc: Tri, a: 0.004, d: 0.2, s: 0.95, r: 0.04, gain: 0.5, rev: 0.0 });
@@ -113,6 +118,8 @@ perc!(COWBELL { f0: 560.0, ratio2: 1.5, sq: true, tone: 0.45, tdec: 0.2, gain: 0
 perc!(TAMB { noise: 0.3, ndec: 0.12, hp: 6500.0, lp: 12000.0, bursts: 2, f0: 6500.0, gain: 0.35, pan: 0.3 });
 perc!(FRAME_DRUM { f0: 95.0, drop: 0.6, pdec: 0.05, tdec: 0.32, tone: 0.9, noise: 0.15, ndec: 0.08, bp: 700.0, gain: 0.7, rev: 0.2 });
 perc!(SLEIGH { noise: 0.3, ndec: 0.2, hp: 5200.0, lp: 12000.0, bursts: 4, f0: 6500.0, gain: 0.3, pan: 0.3, rev: 0.12 });
+perc!(CHIP8_KICK { f0: 26.0, drop: 1.73, pdec: 0.055, tdec: 0.178, tone: 0.39, sq: true, gain: 0.59, ratio2: 1.67, ndec: 0.328, noise: 0.15 });
+perc!(CHIP8_SNARE { f0: 119.0, drop: 0.0, tdec: 0.063, tone: 0.1, noise: 0.5, ndec: 0.203, hp: 1800.0, lp: 7000.0, gain: 0.35, pdec: 0.03, ratio2: 0.36 });
 perc!(CHIP_HAT { noise: 0.28, ndec: 0.025, hp: 8000.0, gain: 0.4 });
 perc!(CHIP_OHAT { noise: 0.28, ndec: 0.12, hp: 8000.0, gain: 0.35 });
 perc!(CHIP_TOM { f0: 120.0, drop: 1.0, pdec: 0.06, tdec: 0.14, tone: 1.0, sq: true, gain: 0.3 });
@@ -136,6 +143,7 @@ pub static KIT_LATIN: Kit = Kit { row: [&KICK_ACOUSTIC, &CONGA_HI, &CONGA_LO, &S
 pub static KIT_TOON: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &HAT_SOFT, &RIM, &TOM, &TAMB, &TOM, &COWBELL] };
 pub static KIT_FOLK: Kit = Kit { row: [&FRAME_DRUM, &SNARE_SOFT, &CLAP, &SHAKER, &OHAT, &RIM, &TOM, &TAMB, &RIDE, &CLAVE] };
 pub static KIT_CHIP: Kit = Kit { row: [&KICK_CHIP, &SNARE_CHIP, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &CHIP_TOM, &SHAKER, &RIDE, &COWBELL] };
+pub static KIT_CHIP8: Kit = Kit { row: [&CHIP8_KICK, &CHIP8_SNARE, &CLAP, &CHIP_HAT, &CHIP_OHAT, &RIM, &CHIP_TOM, &SHAKER, &RIDE, &COWBELL] };
 pub static KIT_POP: Kit = Kit { row: [&KICK_SOFT, &SNARE, &CLAP, &HAT, &OHAT, &RIM, &TOM, &SHAKER, &RIDE, &TAMB] };
 pub static KIT_STORY: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &RIM, &CONGA_LO, &SHAKER, &CONGA_HI, &CLAVE] };
 pub static KIT_XMAS: Kit = Kit { row: [&KICK_SOFT, &SNARE_SOFT, &CLAP, &HAT_SOFT, &OHAT, &CLAVE, &TOM, &SLEIGH, &RIDE, &RIM] };
