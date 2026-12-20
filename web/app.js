@@ -107,6 +107,8 @@ async function boot() {
   const seed = randomSeed();
   audio.onstatus = onStatus;
   audio.onerror = (err) => message(err.message);
+  audio.onsystempause = () => setPlaying(false);
+  audio.onsystemplay = () => setPlaying(true);
   await audio.start(seed);
   pushAll();
   audio.cmd(CMD.style, styleIndex(state.genreId), randomSeed());

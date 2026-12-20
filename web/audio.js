@@ -57,16 +57,20 @@ export class Audio {
     if (typeof document === 'undefined') return;
     try {
       const rate = 8000;
-      const wav = new DataView(new ArrayBuffer(44 + rate));
+      const len = 5 * rate; // five seconds: shorter clips are not always treated as a real player
+      const wav = new DataView(new ArrayBuffer(44 + len));
       const tag = (at, text) => [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
-      tag(0, 'RIFF'); wav.setUint32(4, 36 + rate, true); tag(8, 'WAVEfmt ');
+      tag(0, 'RIFF'); wav.setUint32(4, 36 + len, true); tag(8, 'WAVEfmt ');
       wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
       wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
-      tag(36, 'data'); wav.setUint32(40, rate, true);
-      new Uint8Array(wav.buffer, 44).fill(128); // 8-bit silence, one second
+      tag(36, 'data'); wav.setUint32(40, len, true);
+      new Uint8Array(wav.buffer, 44).fill(128); // 8-bit silence, five seconds
       const el = document.createElement('audio');
       el.loop = true;
       el.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      // the system can pause the element on its own (headset unplugged, a call, another app taking focus)
+      el.onpause = () => this.onsystempause?.();
+      el.onplay = () => this.onsystemplay?.();
       this.keeper = el;
       el.play().catch(() => {});
     } catch {
