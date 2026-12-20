@@ -36,13 +36,42 @@ export class Audio {
     this.ready = null;
     this.suspendTimer = null;
     this.captures = [];
+    this.keeper = null;
   }
 
   /** Must be called from a click or key press the first time. */
   start(seed) {
     clearTimeout(this.suspendTimer);
     this.ready ??= this.#boot(seed);
+    this.#holdSession();
     return this.ready.then(() => this.ctx.state !== 'running' && this.ctx.resume());
+  }
+
+  /**
+   * Browsers keep a media widget (taskbar flyout, notification, headset keys) only for a page with a media
+   * element, and drop it when the sound stops, so that a paused page cannot be resumed from there. A silent
+   * looping element keeps the widget; the page tells it playing or paused itself (mediaSession.playbackState).
+   */
+  #holdSession() {
+    if (this.keeper) return void this.keeper.play().catch(() => {});
+    if (typeof document === 'undefined') return;
+    try {
+      const rate = 8000;
+      const wav = new DataView(new ArrayBuffer(44 + rate));
+      const tag = (at, text) => [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+      tag(0, 'RIFF'); wav.setUint32(4, 36 + rate, true); tag(8, 'WAVEfmt ');
+      wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+      wav.setUint32(24, rate, true); wav.setUint32(28, rate, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true);
+      tag(36, 'data'); wav.setUint32(40, rate, true);
+      new Uint8Array(wav.buffer, 44).fill(128); // 8-bit silence, one second
+      const el = document.createElement('audio');
+      el.loop = true;
+      el.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      this.keeper = el;
+      el.play().catch(() => {});
+    } catch {
+      // without it the widget only shows while sound is playing
+    }
   }
 
   async #boot(seed) {
@@ -73,6 +102,7 @@ export class Audio {
   /** Pause with a short fade, then stop the audio thread to save power. */
   pause() {
     this.set(PARAM.playing, 0);
+    this.keeper?.pause();
     clearTimeout(this.suspendTimer);
     this.suspendTimer = setTimeout(() => this.ctx?.suspend(), 600);
   }

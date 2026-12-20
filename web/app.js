@@ -407,6 +407,7 @@ function render() {
 
 // the engine reports about 15 times a second: refresh the display, and the whole view when a new section begins
 function onStatus(s) {
+  trackPiece();
   if (s[9] !== shownSection) {
     shownSection = s[9];
     render();
@@ -501,10 +502,54 @@ document.addEventListener('click', (e) => {
   if (t instanceof Element && t.matches('input[type=checkbox], summary')) setTimeout(() => t.blur());
 });
 
-if (navigator.mediaSession) {
-  navigator.mediaSession.setActionHandler('play', () => setPlaying(true));
-  navigator.mediaSession.setActionHandler('pause', () => setPlaying(false));
-  navigator.mediaSession.setActionHandler('nexttrack', jump);
+// ---------- system media controls (taskbar flyout, lock screen, notification, headset keys) ----------
+// There is no audio file, so the page tells the system what is playing and answers its buttons itself.
+// Pieces heard so far, newest last: "previous" goes back to one of them (same seed = same music).
+const heard = [];
+let heardNow = null;
+const mediaSession = navigator.mediaSession;
+const artwork = location.protocol.startsWith('http') ? [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] : [];
+
+function trackPiece() {
+  if (!started) return;
+  const p = now();
+  if (p.key < 0) return;
+  if (heardNow && heardNow.idx === p.idx && heardNow.seed === p.seed && heardNow.key === p.key) return;
+  if (heardNow) heard.push(heardNow);
+  if (heard.length > 30) heard.shift();
+  heardNow = { idx: p.idx, seed: p.seed, key: p.key, mode: p.mode, bpm: p.bpm };
+  if (!mediaSession) return;
+  mediaSession.metadata = new MediaMetadata({
+    title: STYLES[p.idx].name,
+    artist: 'Focus Sounds',
+    album: `${KEYS_NAMES[p.key]} ${modeName(p.mode)} · ${Math.round(p.bpm)} bpm`,
+    artwork,
+  });
+}
+
+function previousPiece() {
+  if (state.medley) return; // a medley moves on by itself; going back would drop out of it
+  const f = heard.pop();
+  if (!f) return;
+  heardNow = null; // the piece we leave is not put on the list again
+  playFavorite({ genreId: ids[f.idx], seed: f.seed, keyPc: f.key, mode: f.mode, bpm: f.bpm });
+}
+
+if (mediaSession) {
+  const actions = {
+    play: () => setPlaying(true),
+    pause: () => setPlaying(false),
+    stop: () => setPlaying(false),
+    nexttrack: jump,
+    previoustrack: previousPiece,
+  };
+  for (const [name, fn] of Object.entries(actions)) {
+    try {
+      mediaSession.setActionHandler(name, fn);
+    } catch {
+      // an older browser without this action
+    }
+  }
 }
 
 build();
