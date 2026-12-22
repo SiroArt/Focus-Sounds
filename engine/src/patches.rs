@@ -58,6 +58,12 @@ patch!(BIT16_KEYS { osc: Fm, a: 0.02, d: 1.1, s: 0.15, r: 0.7, fm: 0.8, fmr: 3.0
 patch!(KART_BASS { osc: Saw, a: 0.003, d: 0.25, s: 0.2, r: 0.06, lpf: 800.0, q: 1.12, lpenv: 0.45, lpdec: 0.08, gain: 0.5, rev: 0.11, dly: 0.1 });
 patch!(KART_CLAV { osc: Pulse, pw: 0.2, a: 0.026, d: 0.14, s: 0.0, r: 0.29, lpf: 2120.0, lpenv: 1.8, lpdec: 0.11, gain: 0.16, rev: 0.1, q: 0.54, hpf: 540.0 });
 patch!(KART_BRASS { osc: Saw, a: 0.05, d: 0.3, s: 0.88, r: 0.15, lpf: 1300.0, lpenv: 1.8, lpdec: 0.18, gain: 0.15, rev: 0.3, vib: 0.005 });
+// Neon Grid: the Lo-Fi sub's warmth (a touch of FM, long ring, slow release), kept darker and drier for the night drive
+// Neon Grid's arp: held, soft-edged notes instead of clipped eighths (the owner hated the staccato 1/8 figure)
+// Neon Grid's tune: soft, a slow breath in and a little more vibrato, so the line can sing
+patch!(NEON_LEAD { osc: Tri, a: 0.045, d: 0.5, s: 0.75, r: 0.35, lpf: 2600.0, vib: 0.006, gain: 0.32, rev: 0.45, dly: 0.18 });
+patch!(NEON_ARP { osc: Tri, a: 0.04, d: 0.8, s: 0.45, r: 0.45, lpf: 1700.0, q: 0.7, lpenv: 0.4, lpdec: 0.3, gain: 0.2, rev: 0.45, dly: 0.14 });
+patch!(NEON_SUB { osc: Sine, a: 0.01, d: 1.2, s: 0.9, r: 0.35, gain: 0.55, rev: 0.0, vib: 0.005, dly: 0.08, fm: 1.4 });
 patch!(SUB { osc: Sine, a: 0.01, d: 0.3, s: 0.95, r: 0.12, gain: 0.5, rev: 0.0 });
 patch!(SUB_PLUCK { osc: Sine, a: 0.006, d: 0.5, s: 0.5, r: 0.12, gain: 0.4, pen: 5.0, pdec: 0.02 });
 patch!(TRI_BASS { osc: Tri, a: 0.004, d: 0.2, s: 0.95, r: 0.04, gain: 0.5, rev: 0.0 });

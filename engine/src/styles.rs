@@ -31,6 +31,9 @@ pub enum MelKind {
     Motif,
     Run,
     Sparse,
+    /// a sung line in four-bar phrases (A A' B end) that develops from pass to pass; `rhythms`: 0..3 the A bars,
+    /// 3..5 the B bar, 5..7 the phrase end
+    Song,
 }
 #[derive(Clone, Copy)]
 pub struct Mel {
@@ -118,6 +121,11 @@ const CLASSIC: &[&[u8]] = &[&[0, 3, 4, 0, 0, 3, 4, 0], &[0, 5, 3, 4, 0, 3, 4, 0]
 
 // ---------- melody rhythm templates (16 steps unless noted) ----------
 const R_EASY: &[&str] = &["x...x.x...x.....", "x.....x...x.x...", "..x...x.x.......", "x.x...x.....x..."];
+const R_SONG: &[&str] = &[
+    "x--.x-x-x-------", "x-----x-x-x-----", "x--x--x-x-------",
+    "x-x-x-x-x---x---", "x--x--x-x-x-x---",
+    "x---x-----------", "x-x-x-----------",
+];
 const R_SLOW: &[&str] = &["x-------x-------", "x-----x-x-------", "....x-------x---"];
 const R_HOOK: &[&str] = &["x..x..x...x.x...", "x.x..x..x..x..x.", "x..x.x..x.......", "x..x..x.x.x....."];
 const R_CHIP: &[&str] = &["x.x.xxx.x.x.xx..", "xx.xx.xxx.x.x...", "x.xxx.x.x.xx...."];
@@ -331,12 +339,12 @@ pub static STYLES: [Style; 33] = [
     },
     Style {
         id: "neon-grid", name: "Neon Grid", group: 6, blurb: "Dark night-drive pulse: a heavy sub, soft hats, pads, a cold arp and a low, soft lead.",
-        bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.31, kit: &KIT_DEEP_RETRO,
+        bpm: (114, 124), modes: &[MINOR, DORIAN, MAJOR], major: MAJ, minor: MIN, chord_size: 3, trim: 1.25, kit: &KIT_DEEP_RETRO,
         drums: &[["x...x...x...x...", "....o.......o...", "....x.......x...", "..x...x...x...x.", NONE, NONE, NONE, NONE, NONE, NONE]],
-        bass: Bass::Pat(&SUB, &["1-1-1-1-1-1-1-1-", "1-1-1-1-1-1-5-8-"], 12),
+        bass: Bass::Pat(&NEON_SUB, &["1--.1-.51--.1-8.", "1-----.51-----5.", "1--.-.5-1--..-8.", "1-1-1-1-1-1-5-8-"], 12),
         chords: Hits::Pat(&PAD_NEON, &["x---------------"], 0, 0.0),
-        melody: Mel { kind: MelKind::Motif, patch: &SOFT_LEAD, rhythms: R_SLOW, lo: 62, hi: 80, rest: 0.3, hold: 1.0 },
-        extra: Hits::Pat(&ARP_SYNTH, &["1.2.3.5.3.2.1.2.", "1..3..5.3..2..1.", "1.3.5.3.2.3.1.5.", "1.2.1.3.2.5.3.2."], 0, 0.0), ..BASE
+        melody: Mel { kind: MelKind::Song, patch: &NEON_LEAD, rhythms: R_SONG, lo: 62, hi: 80, rest: 0.0, hold: 1.0 },
+        extra: Hits::Pat(&NEON_ARP, &["1---3---5---3---", "1-----3-5-------", "1---5-----3-2---", "1-------3---5---"], 0, 0.0), ..BASE
     },
     Style {
         id: "grid-strings", name: "Grid Strings", group: 6, blurb: "Slow cinematic pads over a low pulsing eighth line.",

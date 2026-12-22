@@ -394,8 +394,10 @@ impl Engine {
             let bpm = (old_bpm * self.rng.range(0.96, 1.04)).clamp(lo as f32, hi as f32).round();
             let mut next = Section::new(old_style, seed, key, old_mode, bpm);
             // a thread runs through the variants: the new tune keeps most of the old one and a rhythm
+            // the sung line (Neon Grid) keeps less of it: it should sound new, not stuck
+            let keep = if matches!(STYLES[old_style].melody.kind, MelKind::Song) { 0.4 } else { 0.7 };
             for i in 0..16 {
-                next.motif[i] = if self.rng.chance(0.7) { old_motif[i] } else { next.motif[i] };
+                next.motif[i] = if self.rng.chance(keep) { old_motif[i] } else { next.motif[i] };
             }
             next.rh[1] = old_rh[1];
             next

@@ -226,10 +226,16 @@ fn clean(s: &str) -> Vec<u8> {
 pub fn gen_bar(sec: &Section, bar: usize, energy: f32, pad: Option<&Pad>, fill: bool, out: &mut Vec<Ev>) {
     if let Some(m) = &sec.morph {
         out.clear();
-        gen_into(&m.a, bar, energy, pad, false, sec.melody, out);
+        // the hand-over plays copies made when it began; a sung line needs the pass it is in now to develop
+        let fresh = |x: &Section| -> Option<Section> {
+            matches!(STYLES[x.style].melody.kind, MelKind::Song).then(|| Section { pass: sec.pass, ..x.clone() })
+        };
+        let (fa, fb) = (fresh(&m.a), fresh(&m.b));
+        let (ma, mb) = (fa.as_ref().unwrap_or(&m.a), fb.as_ref().unwrap_or(&m.b));
+        gen_into(ma, bar, energy, pad, false, sec.melody, out);
         out.retain(|ev| bar < m.a_end[ev.layer as usize]);
         let mut tmp = Vec::new();
-        gen_into(&m.b, bar, energy, pad, fill, sec.melody, &mut tmp);
+        gen_into(mb, bar, energy, pad, fill, sec.melody, &mut tmp);
         out.extend(tmp.into_iter().filter(|ev| bar >= m.b_start[ev.layer as usize]));
         out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap_or(std::cmp::Ordering::Equal));
         return;
@@ -586,6 +592,83 @@ fn gen_melody(sec: &Section, st: &Style, c: &Chord, bar: usize, e: f32, on: bool
                         }
                     }
                 }
+            }
+        }
+        MelKind::Song => {
+            // A sung line. Each bar of the four-bar phrase reads its own stretch of the motif: A states it, A' sings
+            // the same shape over the next chord, B climbs to the high point, the end holds a long note. The first
+            // phrase of the section ends open (on the fifth), the second comes home (on the root). Each pass takes the
+            // next of four variations (A' a step higher, a higher B, a turn before the end, an answer in the second
+            // phrase), so two passes in a row never sing the same tune.
+            let r = mel.rhythms;
+            let var = (sec.pass + sec.dv) % 4;
+            let second = bar % 8 >= 4;
+            let cells = clean(match pos {
+                0 | 1 => r[(sec.rh[0] + (var == 2) as usize + (second && var == 3) as usize) % 3],
+                2 => r[3 + (sec.rh[1] + (var == 1) as usize) % 2],
+                _ => r[5 + (sec.rh[0] + var) % 2],
+            });
+            let n = cells.len();
+            let sl = bpb / n as f32;
+            let spb = (n / st.bpb as usize).max(1);
+            let start = [0usize, 0, 8, 4][pos] + if second { [4, 4, 2, 0][pos] } else { 0 } + if second && var == 3 && pos < 2 { 8 } else { 0 };
+            let bend = match (pos, var) {
+                (1, 0) | (0, 1) => 1,
+                (3, 2) | (1, 3) => -1,
+                _ => 0,
+            };
+            let lift = if pos == 2 { if var == 1 { 4 } else { 2 } } else { 0 };
+            let notes: Vec<(usize, usize)> = (0..n)
+                .filter(|&i| cells[i] == b'x')
+                .map(|i| {
+                    let mut len = 1;
+                    while i + len < n && cells[i + len] == b'-' {
+                        len += 1;
+                    }
+                    (i, len)
+                })
+                .collect();
+            // the range fold must not turn a step into a big jump: stay within a fifth of the last note
+            let near = |m: f32, pm: Option<f32>| {
+                let mut m = m;
+                if let Some(pm) = pm {
+                    while m - pm > 7.0 && m - 12.0 >= lo as f32 {
+                        m -= 12.0;
+                    }
+                    while pm - m > 7.0 && m + 12.0 <= hi as f32 {
+                        m += 12.0;
+                    }
+                }
+                m
+            };
+            let (mut prev, mut prev_m, mut same) = (None::<i32>, None::<f32>, 0);
+            for (k, &(i, len)) in notes.iter().enumerate() {
+                let last = pos == 3 && k + 1 == notes.len();
+                let mut off = sec.motif[(start + k) % 16] as i32 + bend + lift * k as i32 / notes.len().max(1) as i32;
+                if let Some(p) = prev {
+                    // a singer moves by steps and small skips
+                    off = off.clamp(p - 3, p + 3);
+                }
+                if i % spb == 0 || len > 2 {
+                    off = nearest_tone(off, c.n);
+                }
+                if last {
+                    off = if second { 0 } else { 4 };
+                }
+                let mut m = near(pitch(off), prev_m);
+                // and does not sit on one note: a third repeat steps to the neighbour instead
+                if prev_m == Some(m) && same >= 1 && !last {
+                    let dir = if sec.motif[(start + k + 1) % 16] as i32 >= off { 1 } else { -1 };
+                    off += dir;
+                    m = near(pitch(off), prev_m);
+                }
+                same = if prev_m == Some(m) { same + 1 } else { 0 };
+                prev = Some(off);
+                prev_m = Some(m);
+                let t = step_time(st, i, n, rng);
+                let swell = [0.62, 0.68, 0.8, 0.66][pos] + if len > 2 { 0.08 } else { 0.0 };
+                let vel = swell * rng.range(0.93, 1.0) * (0.7 + 0.3 * e);
+                out.push(Ev { t, vel, layer: L_MELODY, kind: Kind::Note { patch: mel.patch, midi: m + shift as f32, dur: (len as f32 * sl * mel.hold).max(0.1) } });
             }
         }
         MelKind::Run => {
