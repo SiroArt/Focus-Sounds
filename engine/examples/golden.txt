@@ -18,7 +18,7 @@ style techno         f3c7c32bb5340094
 style dnb            bad45bbc855fc810
 style retrowave      d77d1f5cbdca7880
 style outrun         67f999b971900c57
-style neon-grid      8a0b2e8d0abb0afd
+style neon-grid      2d79029f3a205897
 style grid-strings   8e4d17434938dff3
 style post-rock      4dc9d0df5e070a6a
 style indie-rock     cf540aeb0f3ddc55
