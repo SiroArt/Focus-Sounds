@@ -114,3 +114,9 @@ Nobody has heard V2. Tests cover loudness, clipping, clicks (second difference),
   melody now 33% of the mix), 8-Bit (`CHIP_ARP`, `CHIP_LEAD`, and its own drums `CHIP8_KICK`, `CHIP8_SNARE` in `KIT_CHIP8`;
   `KIT_CHIP` is no longer used), 16-Bit (`BIT16_BASS`, `BIT16_KEYS`), Kart (`KART_BASS`, `KART_CLAV`, `KART_BRASS`). Trims were left as the Lab
   had them. Golden changed only in these four styles, two lofi seed lines and the medley.
+- 2.4.4: Neon Grid reworked after the owner heard its lead "stuck" (one 4-bar phrase looped 20+ bars, often two notes a bar on
+  one pitch, and could cross into the next variant unchanged). New `MelKind::Song` (Neon Grid only): A A' B end phrases that
+  climb to a high point, end open then closed, and take a new variation every pass; a hand-over gives it the live pass (the
+  morph copies held a stale one); a new variant keeps 40% of the old tune instead of 70%. The staccato 1/8 arp became held
+  notes (`NEON_ARP`), the even-eighth sub a warm Lo-Fi-like one with syncopated patterns (`NEON_SUB`), lead `NEON_LEAD`, trim
+  1.31 -> 1.25. Golden changed only in neon-grid. Also: system media controls (from 2.4.3+) and the SEO page tags.
