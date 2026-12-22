@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://siroart.github.io/Focus-Sounds/sitemap.xml

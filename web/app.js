@@ -15,6 +15,7 @@ import { SCENES, buildRail, updateRail } from './ui/rail.js';
 
 const randomSeed = () => 1 + Math.floor(Math.random() * 0xfffffe);
 const app = document.getElementById('app');
+app.replaceChildren(); // the static intro in index.html is for search engines and no-script readers
 
 let meta;
 try {
